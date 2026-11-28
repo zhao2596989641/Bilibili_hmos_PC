@@ -1,0 +1,61 @@
+{
+  "app": {  
+    "products": [
+      {
+        "name": "default",
+        "signingConfig": "default",
+        "compileSdkVersion": "26.0.0",
+        "targetSdkVersion": "26.0.0",
+        "compatibleSdkVersion": "6.0.0(20)",
+        "compatibleSdkVersionStage": "release",
+        "runtimeOS": "HarmonyOS",
+        "buildOption": {
+          "nativeLib": {
+            "collectAllLibs": true
+          }
+        }
+      }
+    ],
+    "buildModeSet": [
+      {
+        "name": "debug"
+      },
+      {
+        "name": "release"
+      }
+    ],
+    "signingConfigs": [
+      {
+        "name": "default",
+        "material": {
+          "storePassword": "0000002045045DE2C3E603AD48A763AC04699252E3AF65E3DB80343A0D7E0C92EF404C55F436CDA5DE4910FB462F7210",
+          "certpath": "/storage/Users/currentUser/.ohos/config/default_bilibili-electron-HarmonyOSljO-1dB33vZnjxSwoQI2GmmvhS4ly3igUNOSLVk9Ep0.cer",
+          "keyAlias": "debugKey",
+          "keyPassword": "0000002045045DE2C3E603AD48A763AC04699252E3AF65E3DB80343A0D7E0C92EF404C55F436CDA5DE4910FB462F7210",
+          "profile": "/storage/Users/currentUser/.ohos/config/default_bilibili-electron-HarmonyOSljO-1dB33vZnjxSwoQI2GmmvhS4ly3igUNOSLVk9Ep0.p7b",
+          "signAlg": "SHA256withECDSA",
+          "storeFile": "/storage/Users/currentUser/.ohos/config/default_bilibili-electron-HarmonyOSljO-1dB33vZnjxSwoQI2GmmvhS4ly3igUNOSLVk9Ep0.p12"
+        },
+        "type": "HarmonyOS"
+      }
+    ]
+  },
+  "modules": [
+    {
+      "name": "electron",
+      "srcPath": "./electron",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "web_engine",
+      "srcPath": "./web_engine"
+    }
+  ]
+}

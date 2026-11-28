@@ -1,0 +1,52 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "模块描述"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "description"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "哔哩哔哩"
+    },
+    {
+      "name": "button_ok",
+      "value": "确认"
+    },
+    {
+      "name": "button_cancel",
+      "value": "取消"
+    },
+    {
+      "name": "StatusBarEntryAbility_desc",
+      "value": "应用状态栏"
+    },
+    {
+      "name": "StatusBarEntryAbility_label",
+      "value": "应用状态栏"
+    },
+    {
+      "name": "OpenNewWindow_label",
+      "value": "打开新窗口"
+    },
+    {
+      "name": "shortcut_home",
+      "value": "首页"
+    },
+    {
+      "name": "shortcut_dynamic",
+      "value": "动态"
+    },
+    {
+      "name": "shortcut_history",
+      "value": "历史记录"
+    },
+    {
+      "name": "shortcut_watchlater",
+      "value": "稍后再看"
+    }
+  ]
+}

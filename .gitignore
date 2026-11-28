@@ -1,0 +1,26 @@
+# 构建产物 / 缓存（不入库）
+codes/bilibili-electron-HarmonyOS/build/
+codes/bilibili-electron-HarmonyOS/electron/build/
+codes/bilibili-electron-HarmonyOS/web_engine/build/
+codes/bilibili-electron-HarmonyOS/.hvigor/
+codes/bilibili-electron-HarmonyOS/.bitfun/
+
+# 大体积素材与本地数据（不入库；注意必须加前导 / 锚定到仓库根，
+# 否则会把 codes/.../resfile/resources/ 这类正经目录也吞掉——踩过一次）
+/resources/
+/logs/
+/tools/backups/
+/.workbuddy/tmp/
+/.workbuddy/skills/
+/.workbuddy/memory/_backup/
+/.workbuddy/memory/_archive/
+
+# 备份 / 临时文件（构建源目录禁止出现 .bak，会整目录进 HAP）
+*.bak
+*.bak-*
+*.bak.*
+*.orig
+*.rej
+*~
+.DS_Store
+Thumbs.db

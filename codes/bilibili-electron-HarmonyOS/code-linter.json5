@@ -1,0 +1,19 @@
+{
+  "files": [
+    "**/*.ets"
+  ],
+  "ignore": [
+    "**/node_modules/**",
+    "**/oh_modules/**",
+    "**/build/**",
+    "**/.preview/**",
+    "**/src/ohosTest/**",
+    "**/src/test/**"
+  ],
+  "ruleSet": [
+    "plugin:@performance/recommended",
+    "plugin:@typescript-eslint/recommended"
+  ],
+  "rules": {
+  }
+}

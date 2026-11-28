@@ -1,0 +1,170 @@
+# bilibili_hmos 跨线共享文档 · 唯一状态源
+
+## 🟥 当前状态（每次动手前后各改一次，只改这一段）
+
+| 项 | 值 |
+|---|---|
+| **当前 asar 基线** | **`3150fb1f`**（77,796,160B / 2026-11-27 22:04 / verify_patches **52/52**）＝ 上游 v1.20.0-3 + 7 文件补丁 + 播放卡顿专项 |
+| **上一版** | `652ad7c7`（20:07 追平上游 v1.20.0-3，50/50）→ `8c61fd69`（50/50）→ 回滚点 `tools/backups/app.asar.bak-652ad7c7` |
+| **状态** | 🟢 已构建：HAP（11-27 **23:20**，315,020,844B）内 asar = `3150fb1f`，`verify_hap.py` 已核对一致（**dsh 本机 `devecocli build` 自构建**）；**待主人装机走查** |
+| **本轮改了什么** | **播放卡顿专项 `fix(v11-nudge v1)`**（详见 `REPORT-STALL-2026-11-27.md`）：① v11 断流哨兵加「seek 轻推」第一级（4s 触发，3s 无效才整页 reload；原 10s+ 直接重载）② v12 起播阈值 15s→6s、重试间隔 10s→4s。**根因不是网络慢**：OHOS 解码器僵死（`DequeueOutput failed`+`wait for key`），数据其实在缓冲里。<br>**23:20 补丁（bug 对话复核）**：③ **托盘图标 v2/v3**（`desiredSize` 解码 + `sourceDensity` + 48px 上限 + 菜单去重 + moduleName 修正）——22:04 日志实测「11 次菜单刷新 = 11 次 `1010710001`」，说明 B1 v1 的 `scale()` 未生效 ④ `ShareMeta` 预热 30s 节流（失败不再每 5s 重试）⑤ `gather-logs.sh` v3（`hdc shell -b` 读应用私有 `main.log`）⑥ `merge3.py` 移入 `tools/`。详见 `REPORT-REVIEW-2026-11-27.md` |
+| **已改完待构建** | 无（HAP 23:20 已包含全部改动） |
+| **下一轮待办** | ① **性能优化对话（新建）**：按根目录 `HANDOFF-PERF-2026-11-28.md`，先开测量（procperf + 交互时延埋点）再优化 T1 滚动/点按、T2 起播；产出上游问题清单 ② **主人装机验 23:20 包**：托盘图标超限（看 `pixelmap exceeds` 是否归零）、卡顿 `nudge=1` 恢复时间 ③ 剩余 P2 见 `REPORT-REVIEW-2026-11-27.md` §5（R6 v12 耗尽无兜底等） |
+| **已确认不可修** | ① libelectron `Adapter` 的 GPU 清理错误 `1901005`（黑盒）② `process.execPath` 指向 `entry/` 模块 ③ 主题 `decor` 轮询、`close-scope` 合并（缺证据）④ `SetWindowType: permission denied`（libelectron/WMS 侧）⑤ 托盘 `not have subMenuItems`（系统提示，功能正常）⑥ **OHOS 硬解桥僵死**（`DequeueOutput failed`，黑盒；只能靠自愈缩短） |
+| **最后更新** | 2026-11-28（**交接性能优化线 · dsh**；asar `3150fb1f` 未变，HAP 23:20 已含 ArkTS 修复；性能交接 → `HANDOFF-PERF-2026-11-28.md`） |
+
+> ⚠️ 任何线动 asar 前：① 读这一段；② `md5sum` 对账；③ 跑 `verify_patches --expect-md5 3150fb1f`；
+> ④ 改完再跑一次必须仍 **52/52**；⑤ 回来改这一段。
+> **日志先验身份**：每份日志的结论第一行必须写「该日志对应的 HAP 里 asar 是哪个 md5」。
+> 用 `python3 tools/verify_hap.py <hap> --expect-md5 <基线>` 一键读，别再手算。
+> 判据：有 `closefs` 日志 = `fa9762bc` 或更早（含 preload close-fullscreen 探针）；
+> 有 `close-fs:`/`close-watchdog:` = `4ec6b1e2` 及之后。
+
+---
+
+# bilibili_hmos 性能优化 · 交替工作共享文档
+
+> **参与者**：Fairy（WorkBuddy 对话，本作者）+ dsh。一人一轮，交替进行。
+> **本文件作用**：每一轮开始前先读它 + 更新它；它是双方唯一的"状态真相源"。
+> 更深入的过程记录：`.workbuddy/memory/topics/性能优化交接.md`（Fairy 侧交接）、每日日志。
+> **创建时间**：2026-10-13（Fairy · perf-v10 轮后）。
+
+---
+
+## 🔴 铁律（每轮动手前必读，勿违）
+
+1. **一切 API 用法以华为 API 26 官方文档为准**（developer.huawei.com / 本地 SDK d.ts：
+   `/storage/Users/currentUser/.harmonybrew/Cellar/ohos-sdk/26.0.0.18_2/ets/api/*.d.ts` 与 `ets/kits/*.d.ts`）。
+   **禁止凭记忆写 API**——拿不准就查，官网与社区说法冲突时以官网为准并实测。
+2. **性能优化只减开销、不减功能**；禁止"降帧率/砍特性/隐藏问题"式的花招。
+3. **改任何文件前先备份**（asar → `.workbuddy/tmp/asar_pre_*.bak`；.ets → `.workbuddy/tmp/`）。
+4. **asar 重建铁律**：备份 → 替换 → 重排 offset + 重算 integrity → **7811 文件全量回读校验**，
+   不通过绝不写回。脚本模板：`.workbuddy/tmp/v4/patch_v40.py`。
+   坑：data 起点 = `16 + jsonLen + pad`（必须显式 seek）；0 字节文件 integrity `blocks=[]`。
+5. **改 .js 必过语法校验**：`/data/storage/el1/bundle/libs/arm64/node/bin/node --check <file>`。
+6. **两人不并发改同一文件**；动之前先看本文档最后一轮记录，避免踩掉对方未交接的改动。
+7. 注释规范：每处修改带 `// fix(tag): 原因/现象`（tag 用 `perf-vNN` 编号递增，便于溯源）。
+8. 日志纪律：读日志先 `wc -l` + 核对首尾时间戳（**首尾 ≠ 会话起止**，导出常截断）；逐词 grep。
+9. `libelectron.so`（163MB C++ 黑盒）**不可改**——瓶颈在它则记为"需上游配合"。
+
+---
+
+## 一、已完成的工作（Fairy · perf-v10 · 2026-10-13）
+
+### 1.1 基线量化（36 分钟实测日志，26853 行）
+
+| 病灶 | 实测 | 占比 |
+|---|---|---|
+| TCP churn（每请求一条 TCP 连接） | 6496 次连接 + 6496 条 close-by-peer + 3702 条 netstack 报错 | **62% 日志** |
+| AVSession 1/s 全量调用 | setAVPlaybackState 2091 次 + 系统超时 170 次 | ~16% |
+| 桥自身高频开销 | report 每 ~5/s 做 DOM 探测+强制样式计算；ensureHook 每 2s 全 DOM 深扫；5 条独立定时器 | — |
+| FeatureManager 日志 5092 条（19%） | 已查证：ArkUI 框架向系统模块查询失败告警，仅交互期出现 | **已排除**（应用不可控） |
+
+### 1.2 perf-v10 改动（全部落盘，待主人构建实测）
+
+| 改动 | 位置 | 效果 |
+|---|---|---|
+| HTTP keep-alive 双端（自研 Agent + 服务端连接复用） | preload v4 + MediaSessionAdapter v4 | TCP churn 6496 → ≈0 |
+| 命令长轮询（wait=25s 挂起，命令到达即推送；旧 server 自动降级） | 同上 | 请求量 -96%，命令延迟 ≤1s→~0ms |
+| 状态上报节流（播放 5s / 暂停 30s / 事件即时） | preload v4 | POST -80%，播控响应性不变 |
+| report() 先去重后探测；封面 DOM/getComputedStyle 探测 10s 节流；移除 timeupdate | preload v4 | 消除高频强制样式计算 |
+| ensureHook 分级（轻量 video 查询常态；深扫 未挂2s·已挂10s） | preload v4 | 扫描成本 -80% |
+| 5 定时器合并为单一 1s 主循环 | preload v4 | 空闲唤醒 -80% |
+| 服务端按连接缓冲组包（修 TCP 分片丢 POST 隐患）+ 连接生命周期管理 | Adapter v4 | 健壮性 |
+| **hidebug 性能采样器**（每 15s 一行 `perf: cpu=X% pss=YMB top3=[tid:usage]`） | Adapter v4 | **鸿蒙侧首次有资源数据** |
+
+- 产物：`app.asar` md5 `6b43de21`（7811 校验 ✓）+ `MediaSessionAdapter.ets` v4。
+- 兼容性：新 client + 旧 server 自动降级 1s 轮询（日志现 `poll degraded` 即错配）。
+- 源码/备份：`.workbuddy/tmp/v4/`（media-bridge-v4.js、bili-preload-v4.js、patch_v40.py、快照）、
+  `.workbuddy/tmp/asar_pre_perfv10.bak`（回滚点）。
+
+### 1.3 第二轮全域扫描（2026-10-13 深夜）结论
+
+已确认**干净、无需动**的部分（勿重复劳动）：
+- **core.js（9.9MB）**：无忙等循环（"1ms 定时器"是 `1e3` 的正则误判）；剩余定时器为播放器正常内部件
+  （心跳 15s、DASH 统计、缓冲检查）；弹幕走 rAF（显示驱动），动它=改行为 → 排除。
+- **bili-bridge.js / bili-helper.js / bili-inject.js**：无定时器、无桥轮询。
+- **主窗 render js**：仅 1 个 60ms 手柄轮询（官方功能），2 rAF。
+- **ArkTS 全模块**：无流氓 setInterval；WebAbility 的 setTimeout 均为有意节流。
+- **前端 [Nest] 日志**：42 条/36min，可忽略。
+- 主进程 index.js 的 setInterval 均为 gRPC 基础设施（与官方 Windows 版一致）。
+
+---
+
+## 二、当前状态 & 下一步
+
+- **当前基线 `3e16c9f9`**（2026-11-05 19:54；`e1b59324` + bug 线 renderlimit/托盘 warn）。动 asar 前跑
+  `python3 tools/verify_patches.py --expect-md5 3e16c9f9`（30/30）。
+- **2026-11-05 18:35**：hidebug 采样器默认关闭（`PERF_SAMPLE_ENABLED=false`，源码已改、待构建）
+  → 日志不再有 `perf:` 行；真正的 CPU 数据看 `probe=procperf` 的 `top=[name:cpu%]`。
+- **pageTick 实测无 CPU 影响**：procperf Top8 无 `CrRendererMain`，JS 主线程 <0.2%
+  → 维持现状，不改。
+- **A/B 已取消**（2026-11-05 18:41 主人：华为新版本系统风扇已明显改善，不必测）；
+  `procperf`/`mcap` 也默认关闭（`PERF_DIAG=false`，已入 `e1b59324`），性能线转屎山清理。
+- 关键验证词：`media bridge conn opened`（应 ≤12）、`connection closed by peer`（应≈0）、
+  `procperf`（每窗口 15s 一条）、`status received`（应 ≈1/5s）、`poll degraded`（不应出现）。
+
+---
+
+## 三、还可以优化的地方（候选清单 · 按优先级）
+
+1. **渲染线归因（第一优先，等 v10 测量数据）**
+   用 `procperf` 的 `top=[name:cpu%]` 对比 [浏览] / [播放] / [暂停] 三场景，把播放期"大头"定位到
+   解码 / 弹幕 / 合成 / JS 主线程，再定点优化。**没有数据之前不要动 core.js 和 libelectron。**
+2. **`bilibili-flags.conf` 通道（已发现的官方机制，待定点实验）**
+   B 站主进程启动时读 `${userData}/bilibili-flags.conf` 并 `app.commandLine.appendSwitch`
+   （asar `index.js` 内 `parseElectronFlag()`，在 `whenReady` 前执行）。
+   → 可注入 Chromium 开关而**不改任何代码**。属黑盒实验：必须（a）有测量数据指向具体 Chromium 问题、
+   （b）一次一个开关、（c）每次改完全量验证。风险：错误开关可致应用无法启动。
+3. **`electronRelaunchArgs` 通道**
+   `WebBaseAbility.initParameters` → `buildArgs` → `runBrowser` 可向 libelectron 传启动参数（当前为空）。
+   与 #2 同类，属黑盒实验，证据不足勿用。
+4. **主窗后台活动验证**
+   在播放窗看视频时，主窗 B 站首页（feed 流视频预览/动效）是否仍在跑？Chromium 遮挡节流在 libelectron
+   下是否生效未知。→ 用测量数据验证；若主窗后台仍烧 CPU，可评估"播放窗打开时主窗暂停预览"方案。
+5. **Release 模式构建**（主人侧选项）
+   当前按 debug 构建；release 模式 ArkTS 全量优化编译。收益有限（CPU 大头在 libelectron），但零代码改动。
+6. **已排除（勿碰）**：FeatureManager 日志（系统侧，应用不可控，无风扇贡献）；NETSTACK 日志
+   （v10 随 keep-alive 自然消失）；core.js 弹幕/rAF（改行为）；gRPC 基础设施定时器（与官方一致）。
+
+---
+
+## 四、技术要点备忘（坑位速查）
+
+- **preload 拼装**：成品 = 官方 preload（39011B）+ 桥梁段；桥梁段源码改完要重新拼装再补丁 asar。
+- **preload 环境无全局 Buffer**（隔离环境）——用 TextEncoder 算字节长度。
+- **ArkTS 服务端 HTTP**：`socket.constructTCPSocketServerInstance()`；`client.on('message'/'close')`；
+  按连接缓冲字节组包（\r\n\r\n + Content-Length）；`Connection: close` 请求要响应后关闭。
+- **ArkTS 编译风险清单**（API 26 实测）：可空联合 `T | undefined` ✅；`setInterval` ✅；`Map` ✅；
+  `Number(bigint)` ✅；**避免** `arr.sort(回调)` / `TypedArray.slice` / `Map.forEach`（改手写循环）；
+  **勿依赖 socket `clientId` 唯一性**（自己自增编号）。完整清单见用户级 skill `harmonyos-perf-measurement`。
+- **Node 坑**：`req.destroy()` 不派发 error 事件——链式轮询必须加 settle 守卫（end/error/timeout 三路竞争一次生效）。
+- **测量**：hidebug 采样器日志 `perf:` 行；hidebug API 在调试期可用（-1 = 被拒则退回 DevEco Profiler/hdc）。
+- git：`export PATH=/storage/Users/currentUser/.harmonybrew/bin:$PATH`。
+- 官方反混淆源码（对照用）：`.workbuddy/tmp/win_official/biliapp_unobfuscated.js`；
+  官方 Windows 包解出物：`.workbuddy/tmp/win_extract/`。
+
+## 五、轮次记录
+
+| 轮次 | 执行者 | 日期 | 内容 | 状态 |
+|---|---|---|---|---|
+| R1 | Fairy | 2026-10-13 | perf-v10：keep-alive+长轮询+节流+测量采样器；全域扫描 | ✅ 已实测（conn 6496→12 ✓） |
+| R1.5 | Fairy | 2026-10-14 | perf-v10.1：节流漏洞修复 + /proc 线程采样器 + 硬解能力探测 + chrome:// 诊断通道（4K 风扇排查） | ⏳ 待构建实测 |
+| R1.6 | Fairy | 2026-10-16 | 性能线交接产出（`topics/性能优化交接.md` **本对话终版**，自包含）；v10→v10.3 全滚动进基线 `d6545728`；**A/B 后于 11-05 取消** | ⛔ A/B 取消 |
+| R1.7 | Fairy | 2026-11-05 | hidebug 默认关；pageTick 实测无 CPU 影响；ShareMeta 0.6-2.1s；procperf/mcap 默认关（`PERF_DIAG=false`），asar `68e751ae → e1b59324` | ⏳ 待构建 |
+| R1.8 | Fairy | 2026-11-05 | 验收 bug 线 `3e16c9f9`：30/30 + asar↔磁盘逐字节一致 + preload/app.js 未变；**发现 `LIVE_CENTER_MAX_FIX=2` 偏小**（11-04 日志同窗 4 次真实校正），建议改 4 | ⏳ 待回修 |
+| R2 | （待 dsh） | — | — | — |
+
+### R1.5 说明（2026-10-14）
+- 触发：主人播 4K HEVC 风扇失控，怀疑软解码 → 需要"软/硬解"的裁决证据 + 真实 CPU 数据。
+- **★ 裁决完成（14 日 14 时）**：**硬解确认在用**（media-internals：`MediaCodecVideoDecoder` +
+  `kIsPlatformVideoDecoder=true`，hevc main 3840x2160）；gpu 页 hevc 硬解支持到 8192²。
+  **风扇新主嫌（高置信）**：`GpuMemoryBuffers 全部 Software only`（零拷贝缺失 → 每帧软件拷贝/上传）
+  + **120Hz 面板**合成 + 验证式 GL 命令解码器。属 libelectron 移植层 → 上游项候选，
+  待 procperf 线程/进程数据终审（fix1+2+3 asar 已就绪 md5 `da275eb7`）。
+- 关键发现：**hidebug 采样器在发布态返回垃圾值** → 已改用 **/proc 直读**（preload 侧：线程名+CPU%、
+  RSS、子进程、丢帧）；新增 `mcap` 能力探测；「解码诊断」按钮 → chrome://media-internals / gpu
+  （含 0 字节导出教训：诊断导出一律截图；菜单栏点击会崩 → fix2 已剥离窗口菜单）。
+- v10 首测确认：TCP 连接 6496→12、长轮询挂起正常；"节流漏洞"（播放中仍 1/s POST）已修。
+- 注意：**昨晚（10-13）的"1/s 秒开秒关连接"之谜 = 小构思对话的 dlnotify 下载上报流量**（非缺陷）；
+  且当前 asar 已含该对话的补丁（app.js dlnotify、index/player winbtn）——**改动 asar 必须以此为基**。

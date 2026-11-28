@@ -1,0 +1,34 @@
+MIT License
+
+Copyright (c) 2022 msojocs <https://github.com/msojocs/bilibili-linux>
+Copyright (c) 2025 5superrookie5 <https://github.com/5-Super-Rookie-5/bilibili-electron-HarmonyOS>
+Copyright (c) 2026 zhao2596989641 <https://github.com/zhao2596989641>（本仓库新增的移植与补丁）
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+注意（与上游壳仓库同款声明）：
+
+* **本 License 仅对本仓库的代码生效，不针对其产物。**
+* 哔哩哔哩客户端（含 app.asar 及其派生内容）的版权归 **上海宽娱数码科技有限公司** 所有。
+* 使用本项目产生的任何问题（如账号封禁、盗号等）由使用者自行承担，维护者不负责。请谨慎使用。
+* 如版权方认为本仓库内容不当，请联系仓库所有者，会立即处理。
+
+第三方组件与参考来源详见 [NOTICE.md](NOTICE.md)。

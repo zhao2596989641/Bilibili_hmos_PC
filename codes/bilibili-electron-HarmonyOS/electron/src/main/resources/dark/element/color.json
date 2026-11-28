@@ -1,0 +1,20 @@
+{
+  "color": [
+    {
+      "name": "start_window_background",
+      "value": "#17181a"
+    },
+    {
+      "name": "button_background",
+      "value": "#FF6699"
+    },
+    {
+      "name": "button_font",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "checkbox_selected",
+      "value": "#FF6699"
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+# 二进制大文件走 Git LFS（与上游壳仓库 5-Super-Rookie-5/bilibili-electron-HarmonyOS 保持一致）
+codes/bilibili-electron-HarmonyOS/web_engine/src/main/resources/resfile/resources/app.asar filter=lfs diff=lfs merge=lfs -text
+codes/bilibili-electron-HarmonyOS/electron/libs/arm64-v8a/libelectron.so filter=lfs diff=lfs merge=lfs -text
