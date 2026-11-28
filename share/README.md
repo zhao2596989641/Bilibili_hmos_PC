@@ -15,6 +15,10 @@
 
 > ⚠️ 任何线动 asar 前：① 读这一段；② `md5sum` 对账；③ 跑 `verify_patches --expect-md5 3150fb1f`；
 > ④ 改完再跑一次必须仍 **52/52**；⑤ 回来改这一段。
+> **git 已初始化并推送两端（2026-11-28）**：`github` = `git@github.com:zhao2596989641/Bilibili_hmos_PC.git`、
+> `gitcode` = `git@gitcode.com:zhao2596989641/Bilibili_hmos_PC.git`，初始 commit `a09e388`（1254 文件）。
+> `app.asar` / `libelectron.so` 走 **Git LFS**；`logs/`、`tools/backups/`、`resources/`、构建产物不入库。
+> **每轮改完记得 `git add -A && git commit && git push github main && git push gitcode main`。**
 > **日志先验身份**：每份日志的结论第一行必须写「该日志对应的 HAP 里 asar 是哪个 md5」。
 > 用 `python3 tools/verify_hap.py <hap> --expect-md5 <基线>` 一键读，别再手算。
 > 判据：有 `closefs` 日志 = `fa9762bc` 或更早（含 preload close-fullscreen 探针）；
