@@ -2678,6 +2678,55 @@ var U=d;(function(e,f){var R=d,g=e();while(!![]){try{var h=parseInt(R(0x256,'\x7
       })();
     } catch (eWinProbe) {}
   } catch (eCF) {}
+
+    // ===== fix(fs-exit v1, 2026-11-28): 退出网页全屏 → 主动还原窗口（顽疾） =====
+    // 现象：播放页双击退出全屏后，网页层确实不是全屏形态了，但窗口仍停在整屏尺寸不缩小
+    //   （主人长期反馈；2026-11-04 日志同一现象：只退网页层、无人退窗口）。
+    // 根因：B 站播放器用 HTML5 Fullscreen API（render/assets/lib/core.js 的
+    //   requestFullscreen/exitFullscreen），移植层把网页全屏实现成"窗口 FULL_SCREEN"，
+    //   而退出链路里没有任何一方调用 AppWindow.SetFullscreen(false)。
+    // 做法：渲染进程监听 fullscreenchange，退出瞬间显式 invoke('window/setFullScreen', false)，
+    //   链：主进程 win.setFullScreen(false) → ArkTS AppWindow.SetFullscreen(false) → recover()。
+    //   另在 400ms / 1200ms 回读 window/isFullScreen 上报 probe(fsexit&tag=…)，下份日志可判定。
+    // 边界：只处理"网页层全屏"进出，不动 CSS 网页全屏（不触发 fullscreenchange）。
+    try {
+      (function () {
+        var elFs = null;
+        try { elFs = require('electron'); } catch (eFs0) {}
+        if (!elFs || !elFs.ipcRenderer) { return; }
+        var ipcFs = elFs.ipcRenderer;
+        var fsNow = function () {
+          try {
+            return !!(document.fullscreenElement || document.webkitFullscreenElement);
+          } catch (eQ) { return false; }
+        };
+        var lastFs = fsNow();
+        var fsTimer = 0;
+        var fsReport = function (tag) {
+          var winFs = 'err';
+          try { winFs = ipcFs.sendSync('window/isFullScreen') ? '1' : '0'; } catch (eR) { winFs = 'err'; }
+          probe('fsexit', 'tag=' + tag + '&page=' + (fsNow() ? '1' : '0') + '&win=' + winFs);
+        };
+        var onFsChange = function () {
+          var cur = fsNow();
+          if (cur === lastFs) { return; }
+          lastFs = cur;
+          if (cur) {
+            fsReport('enter');
+            return;
+          }
+          fsReport('exit');
+          try { ipcFs.invoke('window/setFullScreen', false); } catch (eI0) {}
+          if (fsTimer) { clearTimeout(fsTimer); }
+          fsTimer = setTimeout(function () { fsTimer = 0; fsReport('after400'); }, 400);
+          setTimeout(function () { fsReport('after1200'); }, 1200);
+        };
+        try {
+          document.addEventListener('fullscreenchange', onFsChange, true);
+          document.addEventListener('webkitfullscreenchange', onFsChange, true);
+        } catch (eAdd) {}
+      })();
+    } catch (eFsExit) {}
   } catch (e) {
     try { console.warn('[media-bridge] init failed', e); } catch (e2) {}
   }

@@ -4,17 +4,17 @@
 
 | 项 | 值 |
 |---|---|
-| **当前 asar 基线** | **`3150fb1f`**（77,796,160B / 2026-11-27 22:04 / verify_patches **52/52**）＝ 上游 v1.20.0-3 + 7 文件补丁 + 播放卡顿专项 |
-| **上一版** | `652ad7c7`（20:07 追平上游 v1.20.0-3，50/50）→ `8c61fd69`（50/50）→ 回滚点 `tools/backups/app.asar.bak-652ad7c7` |
-| **状态** | 🟢 已构建：HAP（11-27 **23:20**，315,020,844B）内 asar = `3150fb1f`，`verify_hap.py` 已核对一致（**dsh 本机 `devecocli build` 自构建**）；**待主人装机走查** |
-| **本轮改了什么** | **播放卡顿专项 `fix(v11-nudge v1)`**（详见 `REPORT-STALL-2026-11-27.md`）：① v11 断流哨兵加「seek 轻推」第一级（4s 触发，3s 无效才整页 reload；原 10s+ 直接重载）② v12 起播阈值 15s→6s、重试间隔 10s→4s。**根因不是网络慢**：OHOS 解码器僵死（`DequeueOutput failed`+`wait for key`），数据其实在缓冲里。<br>**23:20 补丁（bug 对话复核）**：③ **托盘图标 v2/v3**（`desiredSize` 解码 + `sourceDensity` + 48px 上限 + 菜单去重 + moduleName 修正）——22:04 日志实测「11 次菜单刷新 = 11 次 `1010710001`」，说明 B1 v1 的 `scale()` 未生效 ④ `ShareMeta` 预热 30s 节流（失败不再每 5s 重试）⑤ `gather-logs.sh` v3（`hdc shell -b` 读应用私有 `main.log`）⑥ `merge3.py` 移入 `tools/`。详见 `REPORT-REVIEW-2026-11-27.md` |
-| **已改完待构建** | 无（HAP 23:20 已包含全部改动） |
-| **下一轮待办** | ① **性能优化对话（新建）**：按根目录 `HANDOFF-PERF-2026-11-28.md`，先开测量（procperf + 交互时延埋点）再优化 T1 滚动/点按、T2 起播；产出上游问题清单 ② **主人装机验 23:20 包**：托盘图标超限（看 `pixelmap exceeds` 是否归零）、卡顿 `nudge=1` 恢复时间 ③ 剩余 P2 见 `REPORT-REVIEW-2026-11-27.md` §5（R6 v12 耗尽无兜底等） |
-| **已确认不可修** | ① libelectron `Adapter` 的 GPU 清理错误 `1901005`（黑盒）② `process.execPath` 指向 `entry/` 模块 ③ 主题 `decor` 轮询、`close-scope` 合并（缺证据）④ `SetWindowType: permission denied`（libelectron/WMS 侧）⑤ 托盘 `not have subMenuItems`（系统提示，功能正常）⑥ **OHOS 硬解桥僵死**（`DequeueOutput failed`，黑盒；只能靠自愈缩短） |
-| **最后更新** | 2026-11-28（**交接性能优化线 · dsh**；asar `3150fb1f` 未变，HAP 23:20 已含 ArkTS 修复；性能交接 → `HANDOFF-PERF-2026-11-28.md`） |
+| **当前 asar 基线** | **`d2857d34`**（77,799,199B / 2026-11-28 23:04 / verify_patches **55/55**）＝ 上游 v1.20.0-3 + 7 文件补丁 + 播放卡顿专项 + **退全屏救场 `fix(fs-exit v1)`** |
+| **上一版** | `3150fb1f`（11-27 22:04，52/52，**回滚点 `tools/backups/app.asar.bak-3150fb1f`**）→ `652ad7c7`（20:07）→ `8c61fd69` → `tools/backups/app.asar.bak-652ad7c7` |
+| **状态** | 🟢 已构建：HAP（11-28 **23:13**，315,043,343B，440 条目 / **无 .bak 混入**）内 asar = `d2857d34`，`verify_hap.py` 已核对一致；**待主人装机走查** |
+| **本轮改了什么** | **顽疾「双击退出全屏，网页还原但窗口不缩」→ `fix(fs-exit v1)`（三处联动）**：① 渲染层 preload 监听 `fullscreenchange`，退出瞬间 `invoke('window/setFullScreen', false)`（B 站播放器走的是 HTML5 Fullscreen API，主进程/移植层此前无人退窗口）② `main/app.js` 的 `window/setFullScreen` 前后状态留痕 + 400ms 回读 ③ ArkTS `unMaximize` 改「recover → 350ms 验状态 → 仍全屏再 recover」+ `setBounds` 在 FULL_SCREEN/MAXIMIZE 下收到 ≤85% 的更小矩形时先 recover 再落地（原状态守卫整段跳过，是窗口不缩的直接原因之一）。详见 `REPORT-FSEXIT-2026-11-28.md` |
+| **已改完待构建** | 无（HAP 23:13 已包含全部改动） |
+| **下一轮待办** | ① **主人装机验 23:13 包**：双击进/出全屏是否正常缩窗；日志看 `probe event=fsexit&tag=exit/after400/after1200` + `fs-exit-ok`（`fs-exit-stuck` 则把 `fs-exit-by-bounds`/状态码带回来）② **日志抓取本身有故障**：11-28 那份 `--start` 流只在 19:09–19:19 有效（HDC 进程 19:19:46 就断了），之后 3 小时全没录到 —— 抓完必须先 `wc -l` + 核对尾部时间戳是否接近当前时间 ③ 性能优化对话按 `HANDOFF-PERF-2026-11-28.md` 推进 |
+| **已确认不可修** | ① libelectron `Adapter` 的 GPU 清理错误 `1901005`（黑盒）② `process.execPath` 指向 `entry/` 模块 ③ 主题 `decor` 轮询、`close-scope` 合并（缺证据）④ `SetWindowType: permission denied`（libelectron/WMS 侧）⑤ 托盘 `not have subMenuItems`（系统提示，功能正常）⑥ **OHOS 硬解桥僵死**（`DequeueOutput failed`，黑盒；只能靠自愈缩短）⑦ **HTML5 全屏的窗口侧实现**（`requestFullscreen` → `OhosToplevelWindow`，黑盒）——只能从渲染层补信号 |
+| **最后更新** | 2026-11-28 23:16（**bug 修复对话**；asar `3150fb1f` → `d2857d34`，HAP 23:13 已含 ArkTS fs-exit 自愈） |
 
-> ⚠️ 任何线动 asar 前：① 读这一段；② `md5sum` 对账；③ 跑 `verify_patches --expect-md5 3150fb1f`；
-> ④ 改完再跑一次必须仍 **52/52**；⑤ 回来改这一段。
+> ⚠️ 任何线动 asar 前：① 读这一段；② `md5sum` 对账；③ 跑 `verify_patches --expect-md5 d2857d34`；
+> ④ 改完再跑一次必须仍 **55/55**；⑤ 回来改这一段。
 > **git 已初始化并推送两端（2026-11-28）**：`github` = `git@github.com:zhao2596989641/Bilibili_hmos_PC.git`、
 > `gitcode` = `git@gitcode.com:zhao2596989641/Bilibili_hmos_PC.git`，初始 commit `a09e388`（1254 文件）。
 > `app.asar` / `libelectron.so` 走 **Git LFS**；`logs/`、`tools/backups/`、`resources/`、构建产物不入库。

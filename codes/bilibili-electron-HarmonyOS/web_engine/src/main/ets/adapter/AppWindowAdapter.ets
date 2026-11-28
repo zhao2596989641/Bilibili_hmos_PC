@@ -64,6 +64,21 @@ export class AppWindowAdapter extends BaseAdapter {
   private adapterStartAt: number = Date.now();
   private firstNonMainSeen: boolean = false;
 
+  // fix(fs-exit v1, 2026-11-28): 网页全屏退出救场（顽疾）。
+  // 现象（主人自 2026-11 起多次反馈，2026-11-04 日志亦确认）：播放页双击退出全屏时，
+  //   页面层（HTML5 Fullscreen API）确实退出，但窗口仍停在 FULL_SCREEN 整屏尺寸，不缩小。
+  // 根因：B 站播放器用的是 requestFullscreen/exitFullscreen，移植层把网页全屏实现成
+  //   "窗口 FULL_SCREEN"；退出时主进程/移植层没有一方调用 AppWindow.SetFullscreen(false)，
+  //   原 unMaximize 也只是一发了事（无校验），窗口就永远停在全屏。
+  // 处置：① unMaximize 增加"recover → 350ms 验状态 → 仍全屏再 recover"的自愈校验；
+  //   ② setBounds 在 FULL_SCREEN/MAXIMIZE 下收到"明显更小"的矩形时，视为上层要还原窗口，
+  //   先 recover 再落地矩形（原来这种请求被状态守卫整段跳过，也是窗口不缩小的直接原因之一）；
+  //   ③ 渲染进程侧 fs-exit 补丁退出网页全屏时主动 invoke('window/setFullScreen', false)。
+  private fsExitAt: Map<number, number> = new Map<number, number>();
+  private static FS_EXIT_DEBOUNCE_MS: number = 1200;
+  private static FS_EXIT_SHRINK_RATIO: number = 0.85;
+  private static FS_EXIT_VERIFY_DELAY_MS: number = 350;
+
   private shouldStartupShow(param: NewWindowParam): boolean {
     if (param.show) {
       return true;
@@ -710,6 +725,8 @@ export class AppWindowAdapter extends BaseAdapter {
       LogUtil.error(TAG, 'Failed to obtain the main window.');
       return;
     }
+    // fix(fs-exit v1): 闭包里不能再依赖联合类型收窄，先固化成非可空引用。
+    const wc: window.Window = windowClass;
 
     // fix(boot-smooth v1): 启动期忽略主窗的尺寸/位置变更——让"小窗"和"中窗"是同一个
     // 矩形，中间不再出现一次没有过渡动画的跳变（详见字段处的注释）。
@@ -779,28 +796,49 @@ export class AppWindowAdapter extends BaseAdapter {
         }
       }
     }
+     let curStatus: window.WindowStatusType | undefined = undefined;
      try {
-      if (windowClass.getWindowStatus() !== window.WindowStatusType.MAXIMIZE &&
-        windowClass.getWindowStatus() !== window.WindowStatusType.FULL_SCREEN) {
-        windowClass.moveWindowToAsync(left, top)
-          .then(() => {
-            if (windowClass?.getWindowStatus() !== window.WindowStatusType.MAXIMIZE &&
-              windowClass?.getWindowStatus() !== window.WindowStatusType.FULL_SCREEN) {
-              windowClass?.resizeAsync(width, height)
-                .catch((err: BusinessError) => {
-                  LogUtil.error(TAG,
-                    'Failed to change the window size. Cause:' + JSON.stringify(err) + ' window status:' +
-                    windowClass?.getWindowStatus());
-                });
-            }
-          }).catch((err: BusinessError) => {
-          LogUtil.error(TAG, 'Failed to move the window. Cause:' + JSON.stringify(err) + ' window status:' +
-          windowClass?.getWindowStatus());
-        });
-      }
-     } catch (exception) {
-       LogUtil.error(TAG, 'move the window exception. Cause:' + JSON.stringify(exception));
+      curStatus = windowClass.getWindowStatus();
+     } catch (eStatusRead) {
+      LogUtil.warn(TAG, 'setBounds: read window status failed: ' + JSON.stringify(eStatusRead));
      }
+     if (curStatus === window.WindowStatusType.MAXIMIZE || curStatus === window.WindowStatusType.FULL_SCREEN) {
+      // fix(fs-exit v1, 2026-11-28): 全屏/最大化状态下收到"明显更小"的矩形 → 判定上层要还原窗口。
+      // 原实现整段跳过（move/resize 在全屏态会被系统拒），结果"网页已退出全屏、窗口不缩"。
+      // 判据：请求宽或高 ≤ 当前窗口的 85%（也排除 0 尺寸的无效请求），且 1.2s 内只做一次。
+      const curW: number = windowProp?.windowRect.width ?? 0;
+      const curH: number = windowProp?.windowRect.height ?? 0;
+      const isShrink: boolean = curW > 0 && curH > 0 &&
+        width > 0 && height > 0 &&
+        (width <= curW * AppWindowAdapter.FS_EXIT_SHRINK_RATIO ||
+         height <= curH * AppWindowAdapter.FS_EXIT_SHRINK_RATIO);
+      if (isShrink && this.fsExitOnce(id)) {
+        LogUtil.info(TAG, 'fs-exit-by-bounds: id=' + id + ' status=' + curStatus +
+          ' req=' + width + 'x' + height + ' cur=' + curW + 'x' + curH + ' → recover + 落地矩形');
+        this.unMaximize(id);
+        setTimeout(() => {
+          let st2: window.WindowStatusType | undefined = undefined;
+          try {
+            st2 = windowClass?.getWindowStatus();
+          } catch (eSt2) {
+          }
+          if (st2 === window.WindowStatusType.MAXIMIZE || st2 === window.WindowStatusType.FULL_SCREEN) {
+            LogUtil.warn(TAG, 'fs-exit-by-bounds: still=' + st2 + ' after recover, retry once');
+            this.unMaximize(id);
+            setTimeout(() => {
+              this.pushWindowBounds(wc, left, top, width, height);
+            }, AppWindowAdapter.FS_EXIT_VERIFY_DELAY_MS);
+            return;
+          }
+          this.pushWindowBounds(wc, left, top, width, height);
+        }, AppWindowAdapter.FS_EXIT_VERIFY_DELAY_MS);
+        return;
+      }
+      LogUtil.info(TAG, 'setBounds skipped (status=' + curStatus + ', shrink=' + isShrink +
+        '), id=' + id + ' req=' + width + 'x' + height + ' cur=' + curW + 'x' + curH);
+      return;
+     }
+     this.pushWindowBounds(wc, left, top, width, height);
   }
 
   @LogMethod
@@ -887,14 +925,94 @@ export class AppWindowAdapter extends BaseAdapter {
       return;
     }
 
+    // fix(fs-exit v1, 2026-11-28): 见字段处注释。原实现只调 recover() 就结束，
+    // 系统拒绝（1300001/1300002）或恢复后又被拉回全屏时没有任何兜底与痕迹。
+    let before: window.WindowStatusType | undefined = undefined;
+    try {
+      before = windowClass.getWindowStatus();
+    } catch (eB) {
+      LogUtil.warn(TAG, 'fs-exit: read status failed: ' + JSON.stringify(eB));
+    }
     try {
       windowClass.recover().then(() => {
         LogUtil.info(TAG, 'Succeeded in setting the system bar to be invisible.');
+        this.checkFsExit(windowClass, id, before, 1);
       }).catch((err: BusinessError) => {
         LogUtil.error(TAG, 'Failed to recover the window. Cause: ' + JSON.stringify(err));
+        this.checkFsExit(windowClass, id, before, 1);
       });
     } catch (exception) {
       LogUtil.error(TAG, 'recover the window exception. Cause:' + JSON.stringify(exception));
+    }
+  }
+
+  // fix(fs-exit v1): recover 之后复核窗口状态。仍停在全屏/最大化说明还原没生效
+  // （系统拒绝、或被客户端 WinStateKeeper 又拉回），再补一次 recover 并留痕。
+  private checkFsExit(windowClass: window.Window | undefined,
+                      id: number,
+                      before: window.WindowStatusType | undefined,
+                      round: number): void {
+    setTimeout(() => {
+      let st: window.WindowStatusType | undefined = undefined;
+      try {
+        st = windowClass?.getWindowStatus();
+      } catch (eC) {
+        LogUtil.warn(TAG, 'fs-exit-check: read status failed: ' + JSON.stringify(eC));
+        return;
+      }
+      const stuck: boolean = st === window.WindowStatusType.FULL_SCREEN ||
+        st === window.WindowStatusType.MAXIMIZE;
+      if (!stuck) {
+        LogUtil.info(TAG, 'fs-exit-ok: id=' + id + ' before=' + before + ' after=' + st + ' round=' + round);
+        return;
+      }
+      if (round >= 2) {
+        LogUtil.error(TAG, 'fs-exit-stuck: id=' + id + ' before=' + before + ' after=' + st +
+          ' (recover 两轮后仍全屏/最大化，需现场日志)');
+        return;
+      }
+      LogUtil.warn(TAG, 'fs-exit-retry: id=' + id + ' still=' + st + ' round=' + round);
+      try {
+        windowClass?.recover().catch((err: BusinessError) => {
+          LogUtil.error(TAG, 'fs-exit-retry failed: ' + JSON.stringify(err));
+        });
+      } catch (eR) {
+        LogUtil.error(TAG, 'fs-exit-retry exception: ' + JSON.stringify(eR));
+      }
+      this.checkFsExit(windowClass, id, before, round + 1);
+    }, AppWindowAdapter.FS_EXIT_VERIFY_DELAY_MS);
+  }
+
+  // fix(fs-exit v1): 把"退出全屏"当成一次可以重复下发的自愈动作做去抖，
+  // 避免客户端连发 setBounds 时把 recover 打成风暴（1300001 刷屏）。
+  private fsExitOnce(id: number): boolean {
+    const now: number = Date.now();
+    const last: number = this.fsExitAt.get(id) ?? 0;
+    if (now - last < AppWindowAdapter.FS_EXIT_DEBOUNCE_MS) {
+      return false;
+    }
+    this.fsExitAt.set(id, now);
+    return true;
+  }
+
+  // fix(fs-exit v1): 真正下发 move+resize（原 setBounds 尾部的内联逻辑，抽出来给"还原后落地"复用）。
+  private pushWindowBounds(windowClass: window.Window, left: number, top: number,
+                           width: number, height: number): void {
+    try {
+      windowClass.moveWindowToAsync(left, top)
+        .then(() => {
+          windowClass?.resizeAsync(width, height)
+            .catch((err: BusinessError) => {
+              LogUtil.error(TAG,
+                'Failed to change the window size. Cause:' + JSON.stringify(err) + ' window status:' +
+                windowClass?.getWindowStatus());
+            });
+        }).catch((err: BusinessError) => {
+        LogUtil.error(TAG, 'Failed to move the window. Cause:' + JSON.stringify(err) + ' window status:' +
+        windowClass?.getWindowStatus());
+      });
+    } catch (exception) {
+      LogUtil.error(TAG, 'move the window exception. Cause:' + JSON.stringify(exception));
     }
   }
 

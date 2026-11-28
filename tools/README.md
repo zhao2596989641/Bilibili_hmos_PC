@@ -18,6 +18,16 @@ HDC=/path/to/hdc sh tools/gather-logs.sh   # 显式指定 hdc
 + `.runtime` / `bilibili-flags.conf` / `bridge_port.txt` + 设备/版本信息 + 构建源 asar md5，最后打 `tar.gz`。
 **排查前先 `--start`，用完 `--stop`；事后 dump 只有 ~10 秒。**
 
+## ⭐ asar_grep.py — 不解包直接搜 asar 内容（2026-11-28 新增）
+
+```bash
+# 只读：逐 entry 扫字节，命中打印「内部路径 + 大小 + 各模式出现次数」
+python3 tools/asar_grep.py <app.asar> 'window/setFullScreen' 'leaveFullScreen' 'requestFullscreen'
+```
+
+用途：定位某个 IPC 通道/字符串到底在 `main/app.js` 还是 `render/assets/lib/core.js` 里，
+避免把 77MB 的 asar 整包解到磁盘。看上下文用 `read_asar.py cat <内部路径> <输出>` 抽单个文件。
+
 ## ⭐ merge3.py — 上游三方合并（2026-11-27 从 /tmp/mig 沉淀）
 
 ```bash
@@ -31,8 +41,8 @@ python3 tools/merge3.py <A> <B> <C> <D>
 ## ⭐ verify_patches.py — 补丁锚点自检（2026-11-05 新增 · **改 asar 前后必跑**）
 
 ```bash
-python3 tools/verify_patches.py                        # 校验当前构建源（52 项）
-python3 tools/verify_patches.py --expect-md5 3150fb1f   # 顺便核对基线（当前）
+python3 tools/verify_patches.py                        # 校验当前构建源（55 项）
+python3 tools/verify_patches.py --expect-md5 d2857d34   # 顺便核对基线（当前）
 python3 tools/verify_patches.py --quiet                # 只打失败项（适合脚本/SOP）
 python3 tools/verify_patches.py --base <上游原始 asar>   # 额外断言「只有 7 个文件不同」
 ```
@@ -71,8 +81,9 @@ python3 /storage/Users/currentUser/Documents/codes/bilibili_hmos/tools/patch_asa
 
 ## 媒体桥（bili-preload.js）修改流程 ⭐
 
-`app/main/assets/bili-preload.js` = **固定头部（当前 61,267B） + `media-bridge-snippet.js`（当前 103,119B）拼接**，
-合计 **167,654B**（2026-11-27 复核，基线 `3150fb1f` 时的实测值）。**头部与片段长度都随补丁变化，不要背死数字，
+`app/main/assets/bili-preload.js` = **固定头部（当前 61,267B） + `media-bridge-snippet.js`（当前 108,952B）拼接**，
+合计 **170,219B**（2026-11-28 复核，基线 `d2857d34` 时的实测值；上一版 106,387+61,267=167,654B）。
+**头部与片段长度都随补丁变化，不要背死数字，
 以 `verify_patches.py` 的「构建链」四条断言为准**。
 
 改媒体桥功能的完整流程（以本次 v11 哨兵为例）：

@@ -26,17 +26,17 @@
 
 ## 四、构建与补丁纪律
 - 构建前 `unset NODE_OPTIONS`；改 JS 先 `node --check`
-- **改 asar 前后必跑 `verify_patches.py`（52 项 + preload 构建链 + md5；改完仍 52/52）**
+- **改 asar 前后必跑 `verify_patches.py`（55 项 + preload 构建链 + md5；改完仍 55/55）**
 - 写 asar `patch_asar.py`、只读 `read_asar.py`、**构建后必跑 `verify_hap.py`**（见 `tools/README.md`）
-- preload = header 61,267 + snippet 106,387 = **167,654B**；改 snippet 必须增量重拼并同步磁盘副本；构建源禁 `.bak`
+- preload = header 61,267 + snippet 108,952 = **170,219B**；改 snippet 必须增量重拼并同步磁盘副本；构建源禁 `.bak`
 - 🔴 preload 是隔离世界：改页面 JS 对象（`HTMLVideoElement.prototype` 等）无效，只有 DOM 事件跨世界
 - **抓日志必须流式**：`sh tools/gather-logs.sh --start` → 用 → `--stop`；事后 `hilog -x` 只有 ~10 秒（本机缓冲 ~1MB / 117KB/s）
 - hmdfs 三硬边界（chmod/硬链接/flock）；大文件比对禁 `SequenceMatcher`；grep 禁 `\|`（用单关键词或 Python）
 - **能自己构建**：`node <devecocli>/cli.js build`（2026-11-27 实测成功）；`hdc` 沙箱内不可用 → 装机/抓日志找主人
 
 ## 五、当前 asar 基线
-**`3150fb1f`**（11-27 22:04 / 77,796,160B / **52/52**）＝ 上游 **v1.20.0-3**（`e9681e7b`）+ 7 文件补丁 + `fix(v11-nudge v1)`；
-HAP **23:20 / 315,020,844B**（含 ArkTS 修复，已核一致）。回滚点 `bak-652ad7c7`。
+**`d2857d34`**（11-28 23:04 / 77,799,199B / **55/55**）＝ 上游 **v1.20.0-3**（`e9681e7b`）+ 7 文件补丁 + `fix(v11-nudge v1)` + `fix(fs-exit v1)`；
+HAP **23:13 / 315,043,343B**（含 ArkTS fs-exit 自愈，已核一致）。回滚点 `tools/backups/app.asar.bak-3150fb1f`、更早 `bak-652ad7c7`。
 - 上游两处运行时改动：`global.APP_HASH_CODE`（治 `token=undefined` 白屏根因）+ `contentView bounds-changed` 单窗布局；`fix(player-core-url)` 已撤 → `REPORT-UPSTREAM-2026-11-27.md`
 - **卡顿专项：不是网络慢，是 OHOS 解码器僵死**（`DequeueOutput failed`+`wait for key`；paused=false 但 currentTime 冻结、rs=1、**buffered 覆盖**）。v11 加 seek 轻推（4s 触发/3s 无效才 reload）+ v12 阈值 15s→6s → `REPORT-STALL-2026-11-27.md`
 - bug 对话 23:20 只改 ArkTS：托盘图标 v2/v3（`desiredSize`+`sourceDensity`+48px；v1 的 `scale()` 未生效）+ 菜单去重 + `moduleName` 修正 + ShareMeta 预热带 30s 节流 → `REPORT-REVIEW-2026-11-27.md`

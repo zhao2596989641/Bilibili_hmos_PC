@@ -263,6 +263,12 @@ def build_spec(asar):
         ('preload', 'pad-pause 平板暂停', f_pre, regex(f_pre, r'fix\(pad-pause', '标记'), ''),
         ('preload', 'hide-pause 关闭即暂停', f_pre, cnt(f_pre, 'closePausePending'), '关窗不关声的根治残留'),
         ('main/app.js', 'close-owner 关窗看门狗', f_app, cnt(f_app, 'fix(close-owner v3)'), '主进程接管关窗：播放窗无条件补发 + 主窗按 uncatch 判据 + 每窗去重'),
+        # 2026-11-28 顽疾：播放页双击退出全屏只退网页层，窗口停在全屏不缩小
+        ('main/app.js', 'fs-exit 退全屏留痕', f_app, cnt(f_app, 'fix(fs-exit v1)'),
+         'window/setFullScreen 前后状态留痕 + 400ms 回读（判定移植层是否转发）'),
+        ('preload', 'fs-exit 退网页全屏还原窗口', f_pre, cnt(f_pre, 'fix(fs-exit v1,'),
+         'fullscreenchange 退出 → invoke window/setFullScreen(false) → ArkTS recover'),
+        ('preload', 'fs-exit 取证上报', f_pre, cnt(f_pre, "probe('fsexit'"), 'exit/after400/after1200 三档，page+win 双状态'),
         ('main/app.js', 'close-owner 去重句柄', f_app, cnt(f_app, '__closeWd'), '连点只挂一个看门狗'),
         ('main/app.js', 'close-watchdog 暂停兜底', f_app, cnt(f_app, 'fix(close-watchdog-pause)'), '接管前先暂停，防窗关了声还在'),
         ('main/app.js', 'sysfp fork 错误兜底', f_app, cnt(f_app, 'fix(sysfp-fork-err)'), '鸿蒙 fork 必 ENOENT，防 uncaughtException'),
