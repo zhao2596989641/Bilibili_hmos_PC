@@ -93,9 +93,9 @@ const T = S ? miniPlayerState : playerWindowState;
 
 ---
 
-## §2 一键日志导出（主人要的 Motrix 同款）
+## §2 一键日志导出
 
-新增 `tools/gather-logs.sh`（参考 Motrix `scripts/gather-logs.sh`）：
+新增 `tools/gather-logs.sh`：
 
 ```bash
 # 在**用户自己的系统终端**里跑（hdc 需要用户域/USB 权限；DSH 沙箱里连不上设备）

@@ -158,7 +158,6 @@ git clone git@github.com:zhao2596989641/Bilibili_hmos_PC.git
 
 - [msojocs/bilibili-linux](https://github.com/msojocs/bilibili-linux) —— Electron 注入层与打包产物（MIT）
 - [5-Super-Rookie-5/bilibili-electron-HarmonyOS](https://github.com/5-Super-Rookie-5/bilibili-electron-HarmonyOS) —— 鸿蒙 ArkTS 壳（MIT）
-- [agalwood/Motrix](https://github.com/agalwood/Motrix) —— 日志导出脚本的设计参考（MIT）
 - OpenHarmony / ArkWeb / Electron / Chromium 及所有开源依赖的作者
 
 完整许可与版权声明见 [NOTICE.md](NOTICE.md)。

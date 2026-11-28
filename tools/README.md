@@ -1,6 +1,6 @@
 # tools/ — bilibili_hmos 工程工具（2026-10-16 断流专项建立）
 
-## ⭐ gather-logs.sh — 一键导出真机日志（2026-11-27 新增，参考 Motrix）
+## ⭐ gather-logs.sh — 一键导出真机日志（2026-11-27 新增）
 
 ```bash
 # 在**用户自己的系统终端**里跑（hdc 需要用户域/USB 权限，DSH 沙箱内连不上设备）

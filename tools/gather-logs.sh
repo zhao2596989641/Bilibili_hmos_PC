@@ -1,5 +1,5 @@
 #!/bin/sh
-# gather-logs.sh — 一键导出 bilibili_hmos 真机诊断日志（参考 Motrix 的 scripts/gather-logs.sh）
+# gather-logs.sh — 一键导出 bilibili_hmos 真机诊断日志（本项目自研）
 #
 # 为什么必须在你自己的系统终端里跑：
 #   hdc 需要用户域/USB 权限，DSH 沙箱里起不来（会报 usb/uds 相关错误）。

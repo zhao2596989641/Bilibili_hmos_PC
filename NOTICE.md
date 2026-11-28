@@ -14,7 +14,6 @@
 
 | 项目 | 许可 | 用途 |
 |---|---|---|
-| [agalwood/Motrix](https://github.com/agalwood/Motrix) | **MIT** | `tools/gather-logs.sh`（一键导出真机 hilog/应用日志）的设计参考其 `scripts/gather-logs.sh` |
 | [OpenHarmony](https://gitee.com/openharmony) / ArkWeb / ArkUI | Apache-2.0 等 | 鸿蒙系统 API、构建工具链（hvigor / DevEco） |
 | [Electron](https://github.com/electron/electron) / [Chromium](https://www.chromium.org/) | MIT / BSD-3-Clause 等 | 前端运行时；本工程的 `libelectron.so` 为其鸿蒙移植层（由上游壳仓库分发） |
 | [Node.js](https://github.com/nodejs/node) | MIT | 主进程运行时 |
