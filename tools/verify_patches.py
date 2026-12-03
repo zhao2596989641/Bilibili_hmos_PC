@@ -269,6 +269,13 @@ def build_spec(asar):
         ('preload', 'fs-exit 退网页全屏还原窗口', f_pre, cnt(f_pre, 'fix(fs-exit v1,'),
          'fullscreenchange 退出 → invoke window/setFullScreen(false) → ArkTS recover'),
         ('preload', 'fs-exit 取证上报', f_pre, cnt(f_pre, "probe('fsexit'"), 'exit/after400/after1200 三档，page+win 双状态'),
+        # 2026-12-03 顽疾：从托盘恢复应用时，系统把"预热"的隐藏播放窗（裸 player.html）直接显示 → 白屏播放窗
+        ('preload', 'warm-show 裸播放页误显示自愈', f_pre, cnt(f_pre, 'fix(warm-show v1)'),
+         '裸页(无参数/无video/从未收playerParamsChange)被显示 → probe(warmshow) + window/forceClose'),
+        ('preload', 'warm-show 参数到达即豁免', f_pre, cnt(f_pre, "ipcRenderer.on('events/playerParamsChange'"),
+         '正常开视频必先下发参数；收到即永久放弃本页自愈（防误伤）'),
+        ('preload', 'warm-show 单窗模式豁免', f_pre, cnt(f_pre, "invoke('config/getWindowModeInfo')"),
+         '单窗模式下播放器嵌在主窗，不能关窗'),
         ('main/app.js', 'close-owner 去重句柄', f_app, cnt(f_app, '__closeWd'), '连点只挂一个看门狗'),
         ('main/app.js', 'close-watchdog 暂停兜底', f_app, cnt(f_app, 'fix(close-watchdog-pause)'), '接管前先暂停，防窗关了声还在'),
         ('main/app.js', 'sysfp fork 错误兜底', f_app, cnt(f_app, 'fix(sysfp-fork-err)'), '鸿蒙 fork 必 ENOENT，防 uncaughtException'),

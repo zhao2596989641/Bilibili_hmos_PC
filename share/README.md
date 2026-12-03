@@ -4,21 +4,22 @@
 
 | 项 | 值 |
 |---|---|
-| **当前 asar 基线** | **`d2857d34`**（77,799,199B / 2026-11-28 23:04 / verify_patches **55/55**）＝ 上游 v1.20.0-3 + 7 文件补丁 + 播放卡顿专项 + **退全屏救场 `fix(fs-exit v1)`** |
-| **上一版** | `3150fb1f`（11-27 22:04，52/52，**回滚点 `tools/backups/app.asar.bak-3150fb1f`**）→ `652ad7c7`（20:07）→ `8c61fd69` → `tools/backups/app.asar.bak-652ad7c7` |
-| **状态** | 🟢 HAP（11-28 23:13，315,043,343B）已在设备上运行（12-03 行为指纹吻合）；11-28 待办的「装机走查」未收到 fs-exit 日志反馈，**全屏验证仍欠** |
-| **本轮改了什么** | **无代码改动**。主人报「打开软件先蹦白屏播放页」→ 已诊断（`REPORT-BOOTSTALE-2026-12-03.md`）：非启动 bug，是「上次会话遗留的隐藏播放窗（关窗=hide 留壳）+ 页面前端已死（0 video/0 frames/title=undefined）」被 WMS `isNewActive:false` 原样唤醒。主进程/播控/分身链路正常。修复方向已给：A=显示时活性探测+reload 救场（推荐）、B=长隐藏门禁 reload、C=改关窗语义（不推荐），**待主人拍板再动代码** |
-| **已改完待构建** | 无（HAP 23:13 已包含全部改动） |
-| **下一轮待办** | ① **主人拍板「唤醒白屏」修复方案**（A 活性探测+reload / B 长隐藏门禁，见 `REPORT-BOOTSTALE-2026-12-03.md` §4）② fs-exit 全屏验证仍欠（无日志反馈，`probe event=fsexit` 与 `fs-exit-ok` 判据不变）③ **托盘 pixelmap 超限复发**：12-03 16:00:07 关播放窗路径再现 `The size of the pixelmap exceeds the limit`，下轮用 start/stop 复核 ④ `gather-logs.sh` 存活自检（11-28 已记，仍未做）⑤ 性能线按 `HANDOFF-PERF-2026-11-28.md` 推进 |
+| **当前 asar 基线** | **`f6022c8c`**（77,805,757B / 2026-12-03 17:46 / verify_patches **58/58**）＝ `d2857d34` + **裸播放页误显示自愈 `fix(warm-show v1)`**（HAP 17:46 构建，`verify_hap` 已核） |
+| **上一版** | `d2857d34`（11-28 23:04，55/55，**回滚点 `tools/backups/app.asar.bak-d2857d34`**）→ `bb5d6749`（12-03 中间态）→ 更早 `3150fb1f`/`652ad7c7`/`8c61fd69` |
+| **状态** | 🟢 新 HAP：**12-03 17:46 / 315,085,475B / 440 条目 / 无 .bak**，内 asar = `f6022c8c`（`verify_hap` ✅）；**待主人装机验 warm-show 自愈**。11-28 fs-exit 全屏验证仍欠（无日志反馈） |
+| **本轮改了什么** | **`fix(warm-show v1)`（2026-12-03）**：主人报「从托盘恢复应用时先蹦出白屏播放窗、随后主窗才出」。整份日志（7865 行）证实：该窗口是客户端「预热」的隐藏播放窗，页面是**活的裸页**（`player.html?isWindowNewOpen=true`，`n=527&sc=11&app=1` 但 `video=0/title=undefined`），**系统在应用恢复时直接显示**（`showAbility/showWindow` 全文 0 命中，WMS `pull 304 isNewActive:false` + `WINDOW_SHOWN`）。修复：preload 侧自愈——裸页（URL 无播放参数 + 从未收 `events/playerParamsChange` + 无 video src + 页面>5s + `window/isVisible` 连续 2 次为真 + 非单窗模式）被显示时，按用户点 X 的同一路径 `window/forceClose` 关窗并 `probe(warmshow)`。**不新增定时器**、隐藏期零 IPC、每次唤醒最多 5 次 sendSync、30s 冷却。详见 `REPORT-WARMSHOW-2026-12-03.md`（含上一份 `REPORT-BOOTSTALE` 的推断纠正：页面没死，reload 无用） |
+| **已改完待构建** | 无（12-03 17:46 HAP 已包含 `fix(warm-show v1)`，`verify_hap` 已核） |
+| **下一轮待办** | ① **主人装机验 17:46 包**：托盘恢复时白窗应在 ~2s 内自愈消失、主窗出现；日志看 `warmshow hide=1&why=visible&age=…`；**正常看视频全程不应出现 `warmshow`**（出现=误伤，立即回滚 `bak-d2857d34`）② 顺便抓一次 `--start/--stop` 的启动日志，用 `warmshow`+`player-create: params=`+`player-emit: ready=` 三条定位「谁创建了裸播放窗」（本次缓冲只 53 秒，前 10 秒丢了）③ **托盘 pixelmap 超限复发**（12-03 16:00:07 关播放窗路径）④ fs-exit 全屏验证仍欠 ⑤ `gather-logs.sh` 存活自检 ⑥ 性能线按 HANDOFF-PERF 推进 |
 | **已确认不可修** | ① libelectron `Adapter` 的 GPU 清理错误 `1901005`（黑盒）② `process.execPath` 指向 `entry/` 模块 ③ 主题 `decor` 轮询、`close-scope` 合并（缺证据）④ `SetWindowType: permission denied`（libelectron/WMS 侧）⑤ 托盘 `not have subMenuItems`（系统提示，功能正常）⑥ **OHOS 硬解桥僵死**（`DequeueOutput failed`，黑盒；只能靠自愈缩短）⑦ **HTML5 全屏的窗口侧实现**（`requestFullscreen` → `OhosToplevelWindow`，黑盒）——只能从渲染层补信号 |
-| **最后更新** | 2026-12-03 16:54（**bug 修复对话**；诊断「打开软件蹦白屏播放页」= 遗留隐藏播放窗+死页被唤醒，报告 `REPORT-BOOTSTALE-2026-12-03.md`，**无代码改动**，基线仍 `d2857d34`） |
+| **最后更新** | 2026-12-03 17:59（**bug 修复对话**；asar `d2857d34` → **`f6022c8c`**，新增 `fix(warm-show v1)` 裸播放页自愈；报告 `REPORT-WARMSHOW-2026-12-03.md`；构建环境已升 DevEco 26.0.1，`compileSdkVersion` 26.0.0→26.0.1） |
 
-> ⚠️ 任何线动 asar 前：① 读这一段；② `md5sum` 对账；③ 跑 `verify_patches --expect-md5 d2857d34`；
-> ④ 改完再跑一次必须仍 **55/55**；⑤ 回来改这一段。
+> ⚠️ 任何线动 asar 前：① 读这一段；② `md5sum` 对账；③ 跑 `verify_patches --expect-md5 f6022c8c`；
+> ④ 改完再跑一次必须仍 **58/58**；⑤ 回来改这一段。
 > **git 已初始化并推送两端（2026-11-28）**：`github` = `git@github.com:zhao2596989641/Bilibili_hmos_PC.git`、
 > `gitcode` = `git@gitcode.com:zhao2596989641/Bilibili_hmos_PC.git`，初始 commit `a09e388`（1254 文件）。
 > `app.asar` / `libelectron.so` 走 **Git LFS**；`logs/`、`tools/backups/`、`resources/`、构建产物不入库。
 > **每轮改完记得 `git add -A && git commit && git push github main && git push gitcode main`。**
+> ⚠️ 2026-12-03：`github` 的 22 端口从本机不通（`ls-remote` 也超时），提交只能先推 `gitcode`；恢复后补推 `github`。
 > **日志先验身份**：每份日志的结论第一行必须写「该日志对应的 HAP 里 asar 是哪个 md5」。
 > 用 `python3 tools/verify_hap.py <hap> --expect-md5 <基线>` 一键读，别再手算。
 > 判据：有 `closefs` 日志 = `fa9762bc` 或更早（含 preload close-fullscreen 探针）；

@@ -2323,6 +2323,7 @@ var U=d;(function(e,f){var R=d,g=e();while(!![]){try{var h=parseInt(R(0x256,'\x7
       try { guardTick(); } catch (eT5) {}   // fix(v11): 断流自愈哨兵
       try { guardRecoverTick(); } catch (eT6) {}   // fix(v12): 形态B 起播自愈
       try { pageTick(); } catch (eT7) {}          // feat(share-card): 页面信息上报
+      try { warmShowTick(); } catch (eT9) {}      // fix(warm-show v1): 裸播放页误显示自愈
       // fix(quickbar-reap v2, 2026-11-06): goneSent 是一次性标记，可播放窗是 hidden 复用、
       //   页面根本不销毁 —— 第二次关窗起就不再发 kind='gone'，任务栏进度条只能等 12s 心跳超时
       //   （实测 6 次关窗只有第 1 次清掉）。只要页面还可见，就说明这一轮还活着，重新武装。
@@ -2727,6 +2728,123 @@ var U=d;(function(e,f){var R=d,g=e();while(!![]){try{var h=parseInt(R(0x256,'\x7
         } catch (eAdd) {}
       })();
     } catch (eFsExit) {}
+    // ===== fix(warm-show v1, 2026-12-03): 预热播放窗「裸页误显示」自愈 =====
+    // 现象（2026-12-03 主人报）：从系统托盘恢复应用时先蹦出一个白屏播放窗，随后主窗才出来。
+    // 取证（logs/export-20261203-160058，事后抓取，应用行 214 条）：
+    //   ① 该窗口就是播放窗：pfsnap/diag 的 id=5otv4e.l7iy，href=player.html?isWindowNewOpen=true；
+    //   ② 页面是"裸页"：t10 快照 rs=complete/n=527/sc=11 但 title=undefined，diag video=0
+    //      → Vue 已挂载、无任何播放参数（这是客户端 createOrFocusPlayerWindow(false) 预热窗的正常形态）；
+    //   ③ 页面加载完成 ~10s 后窗口才被显示（16:00:06.531 t10 快照 ↔ 16:00:06.670 WINDOW_SHOWN），
+    //      且整份日志没有一条 ArkTS `showAbility success`/`showWindow` —— 不是我们的 show 路径，
+    //      是系统恢复会话时把"留着预热"的隐藏播放窗直接端了出来；
+    //   ④ 与之对照：主窗 16:00:09 显示、页面同刻重新加载（found/hooked 10.43）→ 主窗才是正常的。
+    // 结论：裸页被系统显示 = 白屏播放窗。裸页本身无害（正常应一直隐藏），所以修复只做一件事：
+    //   一旦发现「播放页裸页 + 窗口可见」，就按用户点 X 的同一路径关窗（window/forceClose →
+    //   close-owner v3 → hideAbility），把窗口藏回去并留 probe 取证。
+    // 判据收得极窄，正常看视频不受影响：
+    //   ① 只认 player.html 且 URL 上没有任何播放参数（bvid/type/aid/mediaList…）；
+    //   ② 从未收到 events/playerParamsChange（= 客户端从没要求这个页面播视频）；
+    //   ③ 没有任何带 src 的 <video>；
+    //   ④ 页面已存在 >5s（排除刚创建、参数还在路上的正常打开）；
+    //   ⑤ 连续 2 个 tick（≈2s）都满足"窗口真可见"，用 window/isVisible 同步问主进程；
+    //   ⑥ 单窗模式（播放器嵌在主窗里）整个跳过。
+    // 误伤防护：打开视频时客户端一定先下发 events/playerParamsChange（参数先于 show），
+    //   收到即永久放弃本页自愈；每次自愈后有 30s 冷却，防系统反复恢复导致抖。
+    var wsIpc = null;
+    try { wsIpc = require('electron'); } catch (eWs0) { wsIpc = null; }
+    var wsBornAt = Date.now();
+    var wsGotParams = false;
+    var wsVisTicks = 0;
+    var wsWasVisible = false;
+    var wsProbeLeft = 0;          // 本次"可见"期间允许的 isVisible 探测次数（上限 5）
+    var wsSingleMode = null;      // null=未知 / true=单窗模式 / false=多窗
+    var wsSinglePending = false;
+    var wsFiredAt = 0;
+    var wsLastProbeAt = 0;
+    var wsBareUrl = false;
+    try {
+      wsBareUrl = /\/player\.html/.test(String(location.href)) &&
+        !/[?&](bvid|aid|type|seasonId|epId|mediaList)=/.test(String(location.search || ''));
+    } catch (eWs1) { wsBareUrl = false; }
+    try {
+      if (wsIpc && wsIpc.ipcRenderer && wsIpc.ipcRenderer.on) {
+        wsIpc.ipcRenderer.on('events/playerParamsChange', function () { wsGotParams = true; });
+      }
+    } catch (eWs2) {}
+    function wsHasVideoSrc() {
+      try {
+        var vs = document.querySelectorAll('video');
+        for (var i = 0; i < vs.length; i++) {
+          if (vs[i].currentSrc || vs[i].src) { return true; }
+        }
+      } catch (eWs3) {}
+      return false;
+    }
+    function wsAskSingleMode() {
+      if (wsSinglePending) { return; }
+      wsSinglePending = true;
+      try {
+        var p = wsIpc.ipcRenderer.invoke('config/getWindowModeInfo');
+        if (p && typeof p.then === 'function') {
+          p.then(function (r) {
+            wsSingleMode = !!(r && String(r.mode) === 'single');
+            wsSinglePending = false;
+          }).catch(function () { wsSingleMode = false; wsSinglePending = false; });
+          return;
+        }
+      } catch (eWs4) {}
+      wsSingleMode = false;
+      wsSinglePending = false;
+    }
+    function wsFireWarmShow(reason) {
+      wsFiredAt = Date.now();
+      wsVisTicks = 0;
+      wsProbeLeft = 0;
+      var n = -1, sc = -1, q = '';
+      try { n = document.getElementsByTagName('*').length; } catch (eWs5) {}
+      try { sc = document.scripts.length; } catch (eWs6) {}
+      try { q = String(location.search || ''); } catch (eWs7) {}
+      try {
+        probe('warmshow', 'hide=1&why=' + reason + '&age=' +
+          Math.round((wsFiredAt - wsBornAt) / 1000) + 's&n=' + n + '&sc=' + sc +
+          '&q=' + encodeURIComponent(q.slice(0, 60)));
+      } catch (eWs8) {}
+      setTimeout(function () {
+        try { wsIpc.ipcRenderer.invoke('window/forceClose'); } catch (eWs9) {}
+      }, 150);
+    }
+    function warmShowTick() {
+      try {
+        if (!wsIpc || !wsIpc.ipcRenderer || wsGotParams || !wsBareUrl) { return; }
+        if (!isPlayerPageNow()) { return; }
+        if (Date.now() - wsBornAt < 5000) { return; }
+        // ① 免费判据：页面自身可见性。隐藏期一律不探测（hideAbility 会让页面 visibility 变 hidden）。
+        var vis = '';
+        try { vis = String(document.visibilityState || ''); } catch (eWsA) {}
+        if (vis === 'hidden') { wsWasVisible = false; wsVisTicks = 0; return; }
+        // ② 只有"不可见 → 可见"跳变才开一次探测预算（上限 5 次 sendSync，防隐藏期空转）。
+        if (!wsWasVisible) { wsWasVisible = true; wsVisTicks = 0; wsProbeLeft = 5; }
+        if (wsFiredAt && Date.now() - wsFiredAt < 30000) { return; }
+        if (wsHasVideoSrc()) { wsVisTicks = 0; return; }
+        if (wsSingleMode === null) { wsAskSingleMode(); return; }
+        if (wsSingleMode) { return; }
+        if (wsProbeLeft <= 0) { return; }
+        if (Date.now() - wsLastProbeAt < 1000) { return; }
+        wsLastProbeAt = Date.now();
+        wsProbeLeft -= 1;
+        // ③ 权威判据：窗口是否真的可见（主进程 getSenderWindow().isVisible()）。
+        var winVis = false;
+        try { winVis = !!wsIpc.ipcRenderer.sendSync('window/isVisible'); } catch (eWsB) {
+          winVis = (vis === 'visible');
+        }
+        if (!winVis) { wsVisTicks = 0; return; }
+        // ④ 连续 2 次确认可见才动手，给"刚 show、参数还在路上"的正常打开留足时间。
+        wsVisTicks += 1;
+        if (wsVisTicks < 2) { return; }
+        wsFireWarmShow('visible');
+      } catch (eWsC) {}
+    }
+
   } catch (e) {
     try { console.warn('[media-bridge] init failed', e); } catch (e2) {}
   }
