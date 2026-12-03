@@ -6,12 +6,12 @@
 |---|---|
 | **当前 asar 基线** | **`d2857d34`**（77,799,199B / 2026-11-28 23:04 / verify_patches **55/55**）＝ 上游 v1.20.0-3 + 7 文件补丁 + 播放卡顿专项 + **退全屏救场 `fix(fs-exit v1)`** |
 | **上一版** | `3150fb1f`（11-27 22:04，52/52，**回滚点 `tools/backups/app.asar.bak-3150fb1f`**）→ `652ad7c7`（20:07）→ `8c61fd69` → `tools/backups/app.asar.bak-652ad7c7` |
-| **状态** | 🟢 已构建：HAP（11-28 **23:13**，315,043,343B，440 条目 / **无 .bak 混入**）内 asar = `d2857d34`，`verify_hap.py` 已核对一致；**待主人装机走查** |
-| **本轮改了什么** | **顽疾「双击退出全屏，网页还原但窗口不缩」→ `fix(fs-exit v1)`（三处联动）**：① 渲染层 preload 监听 `fullscreenchange`，退出瞬间 `invoke('window/setFullScreen', false)`（B 站播放器走的是 HTML5 Fullscreen API，主进程/移植层此前无人退窗口）② `main/app.js` 的 `window/setFullScreen` 前后状态留痕 + 400ms 回读 ③ ArkTS `unMaximize` 改「recover → 350ms 验状态 → 仍全屏再 recover」+ `setBounds` 在 FULL_SCREEN/MAXIMIZE 下收到 ≤85% 的更小矩形时先 recover 再落地（原状态守卫整段跳过，是窗口不缩的直接原因之一）。详见 `REPORT-FSEXIT-2026-11-28.md` |
+| **状态** | 🟢 HAP（11-28 23:13，315,043,343B）已在设备上运行（12-03 行为指纹吻合）；11-28 待办的「装机走查」未收到 fs-exit 日志反馈，**全屏验证仍欠** |
+| **本轮改了什么** | **无代码改动**。主人报「打开软件先蹦白屏播放页」→ 已诊断（`REPORT-BOOTSTALE-2026-12-03.md`）：非启动 bug，是「上次会话遗留的隐藏播放窗（关窗=hide 留壳）+ 页面前端已死（0 video/0 frames/title=undefined）」被 WMS `isNewActive:false` 原样唤醒。主进程/播控/分身链路正常。修复方向已给：A=显示时活性探测+reload 救场（推荐）、B=长隐藏门禁 reload、C=改关窗语义（不推荐），**待主人拍板再动代码** |
 | **已改完待构建** | 无（HAP 23:13 已包含全部改动） |
-| **下一轮待办** | ① **主人装机验 23:13 包**：双击进/出全屏是否正常缩窗；日志看 `probe event=fsexit&tag=exit/after400/after1200` + `fs-exit-ok`（`fs-exit-stuck` 则把 `fs-exit-by-bounds`/状态码带回来）② **日志抓取本身有故障**：11-28 那份 `--start` 流只在 19:09–19:19 有效（HDC 进程 19:19:46 就断了），之后 3 小时全没录到 —— 抓完必须先 `wc -l` + 核对尾部时间戳是否接近当前时间 ③ 性能优化对话按 `HANDOFF-PERF-2026-11-28.md` 推进 |
+| **下一轮待办** | ① **主人拍板「唤醒白屏」修复方案**（A 活性探测+reload / B 长隐藏门禁，见 `REPORT-BOOTSTALE-2026-12-03.md` §4）② fs-exit 全屏验证仍欠（无日志反馈，`probe event=fsexit` 与 `fs-exit-ok` 判据不变）③ **托盘 pixelmap 超限复发**：12-03 16:00:07 关播放窗路径再现 `The size of the pixelmap exceeds the limit`，下轮用 start/stop 复核 ④ `gather-logs.sh` 存活自检（11-28 已记，仍未做）⑤ 性能线按 `HANDOFF-PERF-2026-11-28.md` 推进 |
 | **已确认不可修** | ① libelectron `Adapter` 的 GPU 清理错误 `1901005`（黑盒）② `process.execPath` 指向 `entry/` 模块 ③ 主题 `decor` 轮询、`close-scope` 合并（缺证据）④ `SetWindowType: permission denied`（libelectron/WMS 侧）⑤ 托盘 `not have subMenuItems`（系统提示，功能正常）⑥ **OHOS 硬解桥僵死**（`DequeueOutput failed`，黑盒；只能靠自愈缩短）⑦ **HTML5 全屏的窗口侧实现**（`requestFullscreen` → `OhosToplevelWindow`，黑盒）——只能从渲染层补信号 |
-| **最后更新** | 2026-11-28 23:16（**bug 修复对话**；asar `3150fb1f` → `d2857d34`，HAP 23:13 已含 ArkTS fs-exit 自愈） |
+| **最后更新** | 2026-12-03 16:54（**bug 修复对话**；诊断「打开软件蹦白屏播放页」= 遗留隐藏播放窗+死页被唤醒，报告 `REPORT-BOOTSTALE-2026-12-03.md`，**无代码改动**，基线仍 `d2857d34`） |
 
 > ⚠️ 任何线动 asar 前：① 读这一段；② `md5sum` 对账；③ 跑 `verify_patches --expect-md5 d2857d34`；
 > ④ 改完再跑一次必须仍 **55/55**；⑤ 回来改这一段。
