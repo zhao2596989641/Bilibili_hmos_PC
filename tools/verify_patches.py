@@ -283,6 +283,10 @@ def build_spec(asar):
          '托盘恢复/点稍后再看时播放窗常无焦点，原门禁使 mode=B 全程 0 触发'),
         ('preload', 'guard v13 起播 seek 微调', f_pre, cnt(f_pre, 'gbSeekTo'),
          '起播卡住时单靠 play() 无效，追加极小 seek 强制重取关键帧'),
+        # 2026-12-05 全屏退出兜底：ArkTS 通道不可靠时，主进程侧三级复验 + 补发
+        ('main/app.js', 'fs-exit v3 三级复验补发', f_app, cnt(f_app, 'fix(fs-exit v3)'),
+         '700/1500/2600ms 复验；仍全屏则 setFullScreen(false)/unmaximize/强制还原尺寸'),
+
         ('main/app.js', 'close-owner 去重句柄', f_app, cnt(f_app, '__closeWd'), '连点只挂一个看门狗'),
         ('main/app.js', 'close-watchdog 暂停兜底', f_app, cnt(f_app, 'fix(close-watchdog-pause)'), '接管前先暂停，防窗关了声还在'),
         ('main/app.js', 'sysfp fork 错误兜底', f_app, cnt(f_app, 'fix(sysfp-fork-err)'), '鸿蒙 fork 必 ENOENT，防 uncaughtException'),

@@ -928,9 +928,18 @@ export class AppWindowAdapter extends BaseAdapter {
 
   @LogMethod
   unMaximize(id: number) {
+    // fix(fs-exit v3, 2026-12-05): 入口无条件留痕。
+    // 12-05 23:47 现场：主进程 23:47:18.054 已执行 window/setFullScreen(false)（app.js 侧有日志），
+    //   但 ArkTS 侧**一条 fs-exit 相关日志都没有**，而系统 23:47:20.316 确实转成了 FLOATING(4)、
+    //   窗口回到 2068x1259 —— 说明还原动作发生了，但**不经由本函数**（或本函数提前 return）。
+    //   原有 4 条日志（Succeeded/Failed/exception/checkFsExit）覆盖不到"进了函数但没走到 recover"
+    //   与"根本没进函数"这两种情形。这里加一行入口日志 + getWindow 失败原因的明确标记，
+    //   下一次现场就能一眼分辨是哪种。
+    LogUtil.info(TAG, 'fs-exit-enter: id=' + id);
     let windowClass = this.getWindow(id);
     if (!windowClass) {
-      LogUtil.error(TAG, 'Failed to obtain the main window.');
+      LogUtil.error(TAG, 'Failed to obtain the main window. [fs-exit-enter: getWindow returned null, id=' +
+        id + ']');
       return;
     }
 
