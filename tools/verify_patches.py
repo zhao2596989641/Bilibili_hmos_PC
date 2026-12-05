@@ -276,6 +276,13 @@ def build_spec(asar):
          '正常开视频必先下发参数；收到即永久放弃本页自愈（防误伤）'),
         ('preload', 'warm-show 单窗模式豁免', f_pre, cnt(f_pre, "invoke('config/getWindowModeInfo')"),
          '单窗模式下播放器嵌在主窗，不能关窗'),
+        # 2026-12-05 播放线三缺陷：暂停恢复卡死 / 起播卡加载 / 全屏退出慢一拍
+        ('preload', 'guard v13 暂停恢复基线', f_pre, cnt(f_pre, 'fix(guard v13, 2026-12-05): 暂停期'),
+         '暂停只锚一次，恢复瞬间基线前移 2s，避免恢复后白等 4s'),
+        ('preload', 'guard v13 去 hasFocus 硬门禁', f_pre, cnt(f_pre, 'gbFrozenNeed'),
+         '托盘恢复/点稍后再看时播放窗常无焦点，原门禁使 mode=B 全程 0 触发'),
+        ('preload', 'guard v13 起播 seek 微调', f_pre, cnt(f_pre, 'gbSeekTo'),
+         '起播卡住时单靠 play() 无效，追加极小 seek 强制重取关键帧'),
         ('main/app.js', 'close-owner 去重句柄', f_app, cnt(f_app, '__closeWd'), '连点只挂一个看门狗'),
         ('main/app.js', 'close-watchdog 暂停兜底', f_app, cnt(f_app, 'fix(close-watchdog-pause)'), '接管前先暂停，防窗关了声还在'),
         ('main/app.js', 'sysfp fork 错误兜底', f_app, cnt(f_app, 'fix(sysfp-fork-err)'), '鸿蒙 fork 必 ENOENT，防 uncaughtException'),

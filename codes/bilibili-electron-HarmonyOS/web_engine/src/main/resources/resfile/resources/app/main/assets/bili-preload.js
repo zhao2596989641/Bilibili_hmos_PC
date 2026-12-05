@@ -1763,6 +1763,9 @@ var U=d;(function(e,f){var R=d,g=e();while(!![]){try{var h=parseInt(R(0x256,'\x7
     var guardNudgeAt = 0;           // 轻推时刻
     var guardNudgePos = 0;          // 轻推后的目标位置(判断是否真的推进了)
     var guardNudgedSrc = '';        // 轻推归属的视频源(换视频即重置)
+    // fix(guard v13, 2026-12-05): 暂停/恢复锚点（见 guardTick 注释）。
+    var guardPausedAt = 0;
+    var guardResumeAt = 0;
     var guardLastPos = -1;
     var guardMoveAt = 0;
     var guardMaxPos = -1;          // 本视频历史最大进度(判定"曾播过")
@@ -1821,7 +1824,26 @@ var U=d;(function(e,f){var R=d,g=e();while(!![]){try{var h=parseInt(R(0x256,'\x7
       if (!guardMoveAt) { guardMoveAt = now; return; }
       // fix(v11-fix1): 暂停中刷新基线——否则长暂停的累计时长会让"恢复后正常缓冲的
       // 数秒"立即命中冻结阈值, 造成恢复期误触发。
-      if (paused) { guardMoveAt = now; return; }
+      // fix(guard v13, 2026-12-05): 暂停期的基线处理。
+      // 实测（12-05 日志）：13 次「暂停→恢复」全部 >4s 才推进，2 次彻底卡死；
+      //   21:36:35 暂停 → 21:37:08 恢复 → 21:37:18 才 nudge（恢复后白等 10s）→
+      //   21:37:22 重载 → 21:37:26 出画面（合计 18.7s）。
+      // 原实现 paused 时把 guardMoveAt 刷成 now，恢复后冻结计时从 0 起，
+      // 必须再熬满 GUARD_NUDGE_MS(4s) 才轻推——这就是"恢复后还要等很久"的来源之一。
+      // 改法：暂停只锚定一次；恢复瞬间就把基线前移到「恢复时刻 - RESUME_GRACE」，
+      // 使 frozenMs 直接反映"恢复后画面不动"的真实时长。
+      if (paused) {
+        if (!guardPausedAt) { guardPausedAt = now; }
+        guardResumeAt = 0;
+        return;
+      }
+      if (guardPausedAt) {
+        // 刚从暂停恢复：基线 = 恢复时刻 - 2s 宽限（2s 是正常恢复的合理缓冲）
+        guardMoveAt = now - 2000;
+        guardPausedAt = 0;
+        guardResumeAt = now;
+        return;
+      }
       if (guardMaxPos < 5) { return; }
       var frozenMs = now - guardMoveAt;
       var covers = (frozenMs >= GUARD_NUDGE_MS) ? guardBufferedCovers(v, t) : false;
@@ -1927,18 +1949,36 @@ var U=d;(function(e,f){var R=d,g=e();while(!![]){try{var h=parseInt(R(0x256,'\x7
       if (document.readyState !== 'complete') { return; }
       try {
         if (document.visibilityState && document.visibilityState !== 'visible') { gbPosAt = 0; return; }
-        if (typeof document.hasFocus === 'function' && !document.hasFocus()) { gbPosAt = 0; return; }
+        // fix(guard v13, 2026-12-05): 删掉 hasFocus() 硬门禁。
+        // 病根：托盘恢复、点「稍后再看」新开视频时播放窗常拿不到焦点 ⇒ 直接 return，
+        //   于是唯一管「起播卡加载」的 mode=B 全程 0 次触发
+        //   （12-05 日志 mode=B 计数 = 0，而主人明确报告该场景卡加载）。
+        // 改法：焦点降级为"软判据"——无焦点时阈值放宽 3 倍（见下方 gbFrozenNeed），
+        //   真正把关的是「末位输入静默 + paused + pos<1 + rs≤2」四条。
       } catch (eGB1) {}
       if (gbLastInputAt && now - gbLastInputAt < GB_FROZEN_MS) { return; }
       if (!gbPosAt) { gbPosAt = now; return; }
       var frozen = now - gbPosAt;
-      if (frozen < GB_FROZEN_MS) { return; }
+      // fix(guard v13): 无焦点窗口放宽到默认阈值 3 倍（6s→18s），仍能救但不激进。
+      var gbFrozenNeed = GB_FROZEN_MS;
+      try {
+        if (typeof document.hasFocus === 'function' && !document.hasFocus()) { gbFrozenNeed = GB_FROZEN_MS * 3; }
+      } catch (eGBF) {}
+      if (frozen < gbFrozenNeed) { return; }
       if (gbTries >= GB_MAX_TRIES) { return; }
       if (gbLastTryAt && now - gbLastTryAt < GB_GAP_MS) { return; }
       gbTries += 1;
       gbLastTryAt = now;
       gbPosAt = now;
       probe('guard', 'mode=B&n=' + gbTries + '&frozen=' + Math.round(frozen / 1000) + '&rs=' + rs);
+      // fix(guard v13, 2026-12-05): 起播卡住时单靠 play() 常无效（解码器没被唤醒）。
+      // 追加一次极小 seek——与 v11-nudge 同思路（强制重新请求关键帧），
+      // 但起播场景 pos≈0，用前向微调而非原地跳。
+      try {
+        var gbSeekTo = pos < 0.5 ? 0.2 : pos + 0.15;
+        var gbDur = v.duration || 0;
+        if (gbDur <= 0 || gbSeekTo < gbDur - 1) { v.currentTime = gbSeekTo; }
+      } catch (eGBSeek) {}
       try {
         var pr = v.play();
         if (pr && typeof pr.catch === 'function') { pr.catch(function () {}); }

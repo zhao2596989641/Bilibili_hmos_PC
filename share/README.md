@@ -4,17 +4,17 @@
 
 | 项 | 值 |
 |---|---|
-| **当前 asar 基线** | **`f6022c8c`**（77,805,757B / 2026-12-03 17:46 / verify_patches **58/58**）＝ `d2857d34` + **裸播放页误显示自愈 `fix(warm-show v1)`**（HAP 17:46 构建，`verify_hap` 已核） |
-| **上一版** | `d2857d34`（11-28 23:04，55/55，**回滚点 `tools/backups/app.asar.bak-d2857d34`**）→ `bb5d6749`（12-03 中间态）→ 更早 `3150fb1f`/`652ad7c7`/`8c61fd69` |
-| **状态** | 🟢 新 HAP：**12-03 17:46 / 315,085,475B / 440 条目 / 无 .bak**，内 asar = `f6022c8c`（`verify_hap` ✅）；**待主人装机验 warm-show 自愈**。11-28 fs-exit 全屏验证仍欠（无日志反馈） |
-| **本轮改了什么** | **`fix(warm-show v1)`（2026-12-03）**：主人报「从托盘恢复应用时先蹦出白屏播放窗、随后主窗才出」。整份日志（7865 行）证实：该窗口是客户端「预热」的隐藏播放窗，页面是**活的裸页**（`player.html?isWindowNewOpen=true`，`n=527&sc=11&app=1` 但 `video=0/title=undefined`），**系统在应用恢复时直接显示**（`showAbility/showWindow` 全文 0 命中，WMS `pull 304 isNewActive:false` + `WINDOW_SHOWN`）。修复：preload 侧自愈——裸页（URL 无播放参数 + 从未收 `events/playerParamsChange` + 无 video src + 页面>5s + `window/isVisible` 连续 2 次为真 + 非单窗模式）被显示时，按用户点 X 的同一路径 `window/forceClose` 关窗并 `probe(warmshow)`。**不新增定时器**、隐藏期零 IPC、每次唤醒最多 5 次 sendSync、30s 冷却。详见 `REPORT-WARMSHOW-2026-12-03.md`（含上一份 `REPORT-BOOTSTALE` 的推断纠正：页面没死，reload 无用） |
-| **已改完待构建** | 无（12-03 17:46 HAP 已包含 `fix(warm-show v1)`，`verify_hap` 已核） |
-| **下一轮待办** | ① **主人装机验 17:46 包**：托盘恢复时白窗应在 ~2s 内自愈消失、主窗出现；日志看 `warmshow hide=1&why=visible&age=…`；**正常看视频全程不应出现 `warmshow`**（出现=误伤，立即回滚 `bak-d2857d34`）② 顺便抓一次 `--start/--stop` 的启动日志，用 `warmshow`+`player-create: params=`+`player-emit: ready=` 三条定位「谁创建了裸播放窗」（本次缓冲只 53 秒，前 10 秒丢了）③ **托盘 pixelmap 超限复发**（12-03 16:00:07 关播放窗路径）④ fs-exit 全屏验证仍欠 ⑤ `gather-logs.sh` 存活自检 ⑥ 性能线按 HANDOFF-PERF 推进 |
+| **当前 asar 基线** | **`020ec196`**（77,808,195B / 2026-12-05 23:16 / verify_patches **61/61**）＝ `f6022c8c` + **`fix(guard v13)` 播放线三缺陷** + `fix(fs-exit v2)`（HAP 23:16 / 315,094,214B，`verify_hap` 已核） |
+| **上一版** | `f6022c8c`（12-03 17:46，58/58，回滚点 `tools/backups/app.asar.bak-f6022c8c`）→ `d2857d34`（55/55，`bak-d2857d34`） |
+| **状态** | 🟢 HAP **12-05 23:16 / 315,094,214B / 440 条目 / 无 .bak**，内 asar = `020ec196`（`verify_hap` ✅）；**待主人装机验「暂停恢复」与「稍后再看」两个主场景** |
+| **本轮改了什么** | **三个结构性缺陷（12-05 日志 29,998 行实证）**：① v11-nudge 的暂停基线段每秒刷 `guardMoveAt`，恢复播放时冻结计时从 0 起 → 要让用户再多等 4s；改「暂停只锚一次，恢复瞬间基线前移 2s」② `mode=B` 被 `document.hasFocus()` 硬门禁挡住，**日志里 0 次触发**（托盘恢复/稍后再看常无焦点）→ 删门禁，无焦点时阈值放大 3 倍 + 追加极小 seek ③ 全屏退出系统实际要 1.83s 才 RECOVER，而旧复验 350ms×2 早跑完 → 700ms×3。数据：13 次「暂停→恢复」**全部 >4s**、2 次彻底卡死。详见 `REPORT-GUARDV13-2026-12-05.md` |
+| **已改完待构建** | 无（12-05 23:16 HAP 已含 guard v13 + fs-exit v2） |
+| **下一轮待办** | ① **装机验**：暂停 2-3 分钟再播应在 2s 内出画面（`nudge=1`）；稍后再看点新视频若卡应见 **`mode=B`**（此前从未出现）；全屏退出应 `fs-exit-ok round=1` ② 回归面：正常播放不应出现 `mode=B`，纯暂停不应出现 `nudge=1` ③ **`Drain failed. Illegal state:3` 全程 11 次**且紧邻卡死时刻，疑为移植层音频状态机（黑盒），若仍卡顿需专项取证 ④ warm-show 探针待复现确认 ⑤ 托盘 pixelmap 超限 ⑥ `gather-logs.sh` 存活自检 |
 | **已确认不可修** | ① libelectron `Adapter` 的 GPU 清理错误 `1901005`（黑盒）② `process.execPath` 指向 `entry/` 模块 ③ 主题 `decor` 轮询、`close-scope` 合并（缺证据）④ `SetWindowType: permission denied`（libelectron/WMS 侧）⑤ 托盘 `not have subMenuItems`（系统提示，功能正常）⑥ **OHOS 硬解桥僵死**（`DequeueOutput failed`，黑盒；只能靠自愈缩短）⑦ **HTML5 全屏的窗口侧实现**（`requestFullscreen` → `OhosToplevelWindow`，黑盒）——只能从渲染层补信号 |
-| **最后更新** | 2026-12-03 17:59（**bug 修复对话**；asar `d2857d34` → **`f6022c8c`**，新增 `fix(warm-show v1)` 裸播放页自愈；报告 `REPORT-WARMSHOW-2026-12-03.md`；构建环境已升 DevEco 26.0.1，`compileSdkVersion` 26.0.0→26.0.1） |
+| **最后更新** | 2026-12-05 23:20（**bug 修复对话**；asar `f6022c8c` → **`020ec196`**，`fix(guard v13)`+`fix(fs-exit v2)`；报告 `REPORT-GUARDV13-2026-12-05.md`） |
 
-> ⚠️ 任何线动 asar 前：① 读这一段；② `md5sum` 对账；③ 跑 `verify_patches --expect-md5 f6022c8c`；
-> ④ 改完再跑一次必须仍 **58/58**；⑤ 回来改这一段。
+> ⚠️ 任何线动 asar 前：① 读这一段；② `md5sum` 对账；③ 跑 `verify_patches --expect-md5 020ec196`；
+> ④ 改完再跑一次必须仍 **61/61**；⑤ 回来改这一段。
 > **git 已初始化并推送两端（2026-11-28）**：`github` = `git@github.com:zhao2596989641/Bilibili_hmos_PC.git`、
 > `gitcode` = `git@gitcode.com:zhao2596989641/Bilibili_hmos_PC.git`，初始 commit `a09e388`（1254 文件）。
 > `app.asar` / `libelectron.so` 走 **Git LFS**；`logs/`、`tools/backups/`、`resources/`、构建产物不入库。

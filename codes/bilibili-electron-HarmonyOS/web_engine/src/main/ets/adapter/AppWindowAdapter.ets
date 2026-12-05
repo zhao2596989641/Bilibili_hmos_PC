@@ -77,7 +77,16 @@ export class AppWindowAdapter extends BaseAdapter {
   private fsExitAt: Map<number, number> = new Map<number, number>();
   private static FS_EXIT_DEBOUNCE_MS: number = 1200;
   private static FS_EXIT_SHRINK_RATIO: number = 0.85;
-  private static FS_EXIT_VERIFY_DELAY_MS: number = 350;
+  // fix(fs-exit v2, 2026-12-05): 350 → 700ms。
+  // 实测（12-05 日志 23:00 段）：23:00:17.294 已下发 setFullScreen(false)，
+  //   23:00:17.695(400ms 回读) 与 23:00:18.502(after1200) 仍读到 fs=true，
+  //   系统真正的 RECOVER 事件落在 23:00:19.119 —— **距下发 1.83 秒**。
+  //   原 350ms 的两轮复验在系统响应之前就跑完了，于是日志一路报"stuck"、
+  //   实际上窗口稍后自己恢复了（用户观感=慢一拍、像没退成功）。
+  // 处置：单轮等待拉到 700ms（覆盖系统常见的 0.6~0.9s 响应），
+  //   并把复验轮次从 2 提到 3（最多 2.1s），确保能跨过 1.8s 这个实测上限。
+  private static FS_EXIT_VERIFY_DELAY_MS: number = 700;
+  private static FS_EXIT_MAX_ROUNDS: number = 3;
 
   private shouldStartupShow(param: NewWindowParam): boolean {
     if (param.show) {
@@ -966,9 +975,9 @@ export class AppWindowAdapter extends BaseAdapter {
         LogUtil.info(TAG, 'fs-exit-ok: id=' + id + ' before=' + before + ' after=' + st + ' round=' + round);
         return;
       }
-      if (round >= 2) {
+      if (round >= AppWindowAdapter.FS_EXIT_MAX_ROUNDS) {
         LogUtil.error(TAG, 'fs-exit-stuck: id=' + id + ' before=' + before + ' after=' + st +
-          ' (recover 两轮后仍全屏/最大化，需现场日志)');
+          ' (recover ' + AppWindowAdapter.FS_EXIT_MAX_ROUNDS + ' 轮后仍全屏/最大化，需现场日志)');
         return;
       }
       LogUtil.warn(TAG, 'fs-exit-retry: id=' + id + ' still=' + st + ' round=' + round);

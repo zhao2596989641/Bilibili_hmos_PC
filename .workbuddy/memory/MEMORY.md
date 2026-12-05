@@ -36,7 +36,7 @@
 - **能自己构建**：`node <devecocli>/cli.js build`（2026-11-27 实测成功）；`hdc` 沙箱内不可用 → 装机/抓日志找主人
 
 ## 五、当前 asar 基线
-**`f6022c8c`**（12-03 17:46 / 58/58）＝`d2857d34`+`fix(warm-show v1)`；HAP 17:46/315MB（已核）。回滚 `bak-d2857d34`。
+**`020ec196`**（12-05 / 61/61）＝`f6022c8c`+`fix(guard v13)`；HAP 23:16/315MB 已核。回滚 `bak-f6022c8c`。
 - DevEco 已升 26.0.1 → `compileSdkVersion` 必须 26.0.1（target 仍 26.0.0），否则 hvigor 00303313。
 - 上游两处运行时改动：`global.APP_HASH_CODE`（治 `token=undefined` 白屏根因）+ `contentView bounds-changed` 单窗布局；`fix(player-core-url)` 已撤 → `REPORT-UPSTREAM-2026-11-27.md`
 - **卡顿专项：不是网络慢，是 OHOS 解码器僵死**（`DequeueOutput failed`+`wait for key`；paused=false 但 currentTime 冻结、rs=1、**buffered 覆盖**）。v11 加 seek 轻推（4s 触发/3s 无效才 reload）+ v12 阈值 15s→6s → `REPORT-STALL-2026-11-27.md`
