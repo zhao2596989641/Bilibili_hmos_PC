@@ -1,6 +1,13 @@
-# bilibili_hmos 跨线共享文档 · 唯一状态源
+# bilibili_hmos 跨线共享文档 · 跨线排队入口
 
-## 🟥 当前状态（每次动手前后各改一次，只改这一段）
+> 🟥 **状态真相源已迁移到 [`docs/STATUS.md`](../docs/STATUS.md)**（2026-12-06 起）。
+> 本文件的"当前状态"段保留为**镜像**，若与 `docs/STATUS.md` 冲突，**以 docs 为准**。
+> 本文件其余职责不变：**跨线 asar 排队入口** + 历史交接与规则。
+> 经验/环境坑/测量陷阱 → [`docs/PLAYBOOK.md`](../docs/PLAYBOOK.md)
+> 上游跟进 → [`docs/UPSTREAM.md`](../docs/UPSTREAM.md)
+> AI 活动流水账 → [`docs/LOGBOOK.md`](../docs/LOGBOOK.md)
+
+## 🟥 当前状态（镜像 · 每次动手前后各改一次，只改这一段）
 
 | 项 | 值 |
 |---|---|
