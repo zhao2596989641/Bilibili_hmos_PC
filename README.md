@@ -25,15 +25,17 @@
 
 ## 二、当前基线
 
+> ⚠️ 本表可能落后，**以 [`docs/STATUS.md`](docs/STATUS.md) 为准**（最后核对 2026-12-06）。
+
 | 项 | 值 |
 |---|---|
-| asar | `3150fb1f` / 77,796,160B / 补丁自检 **52/52** |
-| 上游基线 | `msojocs/bilibili-linux` **v1.20.0-3** |
+| asar | `5e5c635d` / 77,809,685B / 补丁自检 **63/63** |
+| 上游基线 | `msojocs/bilibili-linux` **v1.20.0-3**（⚠️ 上游已发 v1.21.0-1，见 [`docs/UPSTREAM.md`](docs/UPSTREAM.md)） |
 | 版本号 | `1.20.0.2101`（`AppScope/app.json5`，唯一源） |
 | 目标设备 | HarmonyOS PC（2in1，API 26，实测 MateBook Pro S 3120×2080） |
 | 补丁面 | **7 个文件**：`index.js`、`main/app.js`、`main/assets/bili-preload.js`、`render/index.html`、`render/assets/index.<hash>.js`、`player.<hash>.js`、`player.<hash>.css` |
 
-> 所有补丁都带 `// fix(tag): 原因/现象` 标记，可 grep 溯源；`tools/verify_patches.py` 把 52 条断言固化下来，删任何一条都会红。
+> 所有补丁都带 `// fix(tag): 原因/现象` 标记，可 grep 溯源；`tools/verify_patches.py` 把 63 条断言固化下来，删任何一条都会红。
 
 ## 三、目录结构
 
@@ -125,15 +127,24 @@ sh tools/gather-logs.sh --stop      # 停止 + 打包
 
 ## 七、文档索引
 
+> 🔴 **接手项目请先读 [`docs/STATUS.md`](docs/STATUS.md)** —— 那是当前状态的唯一真相源。
+> 本 README 里的数字可能过期，`docs/` 里的不会。
+
 | 文档 | 内容 |
 |---|---|
-| `HANDOFF-DSH-2026-11-27.md` | 总交接：架构 / 构建 / 补丁体系 / 功能台账 / SOP |
-| `HANDOFF-PERF-2026-11-28.md` | 性能优化交接（卡顿/反应慢的靶子与测量方法） |
-| `REPORT-UPSTREAM-2026-11-27.md` | 上游 v1.20.0-1 → v1.20.0-3 迁移记录 |
-| `REPORT-STALL-2026-11-27.md` | 播放卡顿根因分析（解码器僵死）+ 自愈方案 |
-| `REPORT-BUGFIX-2026-11-27.md` / `REPORT-BUGFIX2-*` | bug 修复两轮 |
-| `REPORT-REVIEW-2026-11-27.md` | 全篇复核 |
-| `share/README.md` | **跨对话唯一状态源**（谁在改 asar、当前基线、下一轮待办） |
+| **[`docs/STATUS.md`](docs/STATUS.md)** | ⭐ **当前基线 / HAP / 待验项 / 阻塞**（唯一真相源） |
+| **[`docs/PLAYBOOK.md`](docs/PLAYBOOK.md)** | 红线 / 环境坑 / asar 操作 / 测量陷阱 / 合法探针清单 |
+| [`docs/UPSTREAM.md`](docs/UPSTREAM.md) | 上游版本对照与追平 SOP |
+| [`docs/TASKS.md`](docs/TASKS.md) | 任务台账 |
+| [`docs/LOGBOOK.md`](docs/LOGBOOK.md) | AI 活动流水账 |
+| [`docs/`](docs/) | 文档中枢说明与接手清单 |
+| `share/HANDOFF-DSH-2026-11-27.md` | 总交接（历史快照）：架构 / 构建 / 补丁体系 / 功能台账 / SOP |
+| `share/HANDOFF-PERF-2026-11-28.md` | 性能优化交接（卡顿/反应慢的靶子与测量方法） |
+| `share/REPORT-UPSTREAM-2026-11-27.md` | 上游 v1.20.0-1 → v1.20.0-3 迁移记录 |
+| `share/REPORT-STALL-2026-11-27.md` | 播放卡顿根因分析（解码器僵死）+ 自愈方案 |
+| `share/REPORT-BUGFIX-2026-11-27.md` / `REPORT-BUGFIX2-*` | bug 修复两轮 |
+| `share/REPORT-REVIEW-2026-11-27.md` | 全篇复核 |
+| `share/README.md` | 跨线排队入口（谁在改 asar）；状态以 `docs/STATUS.md` 为准 |
 | `.workbuddy/memory/` | 项目长期记忆与专题文档 |
 
 ## 八、本仓库不包含的内容

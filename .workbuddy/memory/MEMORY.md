@@ -1,6 +1,8 @@
 # bilibili_hmos 项目记忆（长期）
 
-> 📌 完整交接 → `HANDOFF-DSH-2026-11-27.md`；其余报告见根目录 `REPORT-*.md`。本文只做索引。
+> 🟥 **接手请先读 `docs/STATUS.md`（唯一状态源）+ `docs/PLAYBOOK.md`（红线与环境坑）。**
+> 本文件是记忆索引，基线数字可能落后，**以 docs/STATUS.md 为准**。
+> 完整交接 → `share/HANDOFF-DSH-2026-11-27.md`；专题报告见根目录与 `share/` 的 `REPORT-*.md`。
 
 ## 一、项目一句话
 鸿蒙 PC 版哔哩哔哩（electron 移植）。上游 `msojocs/bilibili-linux` → 鸿蒙壳 `5-Super-Rookie-5/…`。三层：ArkTS 壳 + asar 前端 + libelectron.so（155.8MB 黑盒）。
@@ -8,10 +10,11 @@
 ## 二、指针表（未列＝未登记）
 | 主题 | 文件 |
 |---|---|
-| 总交接（架构/构建/补丁/SOP） | `HANDOFF-DSH-2026-11-27.md` |
-| 上游跟进 / asar 对账 | `topics/upstream-handoff.md` |
+| **状态源 / 经验 / 上游 / 台账** | **`docs/STATUS.md`·`docs/PLAYBOOK.md`·`docs/UPSTREAM.md`·`docs/TASKS.md`·`docs/LOGBOOK.md`** |
+| 总交接（架构/构建/补丁/SOP） | `share/HANDOFF-DSH-2026-11-27.md` |
+| 上游跟进 / asar 对账 | `topics/upstream-handoff.md`（⚠️ 基线过期，见 docs/STATUS.md） |
 | bug 线补丁账 + 未解 bug | `topics/bugfix-handoff.md` |
-| 性能（零拷贝结论 + 卡顿交接） | `topics/性能优化交接.md`·`HANDOFF-PERF-2026-11-28.md` |
+| 性能（零拷贝结论 + 卡顿交接） | `topics/性能优化交接.md`·`share/HANDOFF-PERF-2026-11-28.md` |
 | 功能（碰一碰/接续/下载/主题） | `topics/feature-handoff.md` |
 | 补丁审计 / 归属（删前必读） | `topics/补丁审计-2026-11-05.md`·`topics/补丁归属与排查交接-2026-11-05.md` |
 | 构建后验证清单 | `topics/构建后验证清单-2026-11-05.md` |

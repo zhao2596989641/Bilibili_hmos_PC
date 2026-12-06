@@ -1,0 +1,69 @@
+# TASKS · 任务台账
+
+> **规则**：
+> 1. 一个任务一行，**ID 永不复用**（`T-<日期>-<序号>`）。
+> 2. 状态只有四种：`待办` / `在办` / `待验`（代码已落、等实机）/ `完成` / `阻塞` / `搁置`。
+> 3. **每个任务必须有"通过判据"**——写不出判据的，说明这是个模糊想法，不该立项。
+> 4. 认领时填 owner，并在 [STATUS.md](STATUS.md) §二 登记，避免撞车。
+> 5. 完成时填"证据"（日志行 / 命令输出 / 报告 §号）。
+>
+> 最后更新：**2026-12-06 14:3x**（上游跟进对话）
+
+---
+
+## 一、在办 / 待办（有明确下一步）
+
+| ID | 优先级 | 任务 | owner | 状态 | 通过判据 | 证据 |
+|---|---|---|---|---|---|---|
+| T-2026-12-06-01 | **P0** | **v1.21.0-1 只读预演**：下载纯 asar 包，比对 7 个补丁锚点存活率，产出迁移风险表。**不换包** | 上游跟进 | 待办 | 产出"锚点存活率表 + 迁移风险清单"，且 `verify_patches --asar <新原包>` 能跑通 | — |
+| T-2026-12-06-02 | **P0** | **guard v14 装机验收**：装 12-06 14:04 的 HAP，复现"点开视频卡在 0.x 秒" | bug + 主人 | 待验 | 日志出现 `probe event=guard ... nudge=1`（v13 时被 `guardMaxPos<5` 全挡） | `REPORT-VERIFY-2026-12-06.md` §6 |
+| T-2026-12-06-03 | P1 | 全屏退出长期稳定性观察（本次 8/8 一级成功，样本少） | bug | 待验 | 连续 N 天无 `fs-exit-stuck` / 无 `STILL` | `REPORT-VERIFY-2026-12-06.md` §2 |
+| T-2026-12-06-04 | P1 | 与 bug 线商议本轮日志发现的问题（见 §三"日志观察"） | 上游跟进 + bug | 待办 | 每条观察有结论：修 / 不修 / 需更多证据 | `docs/sessions/2026-12-06-logreview.md` |
+| T-2026-12-06-05 | P2 | `docs/` 体系接入日常：确认各线都开始写 LOGBOOK | 上游跟进 | 在办 | 连续 3 轮每轮都有 LOGBOOK 行 | 本文件 |
+
+## 二、长期悬案（反复立项，需要一次性了结）
+
+| ID | 优先级 | 任务 | owner | 状态 | 通过判据 | 证据 |
+|---|---|---|---|---|---|---|
+| T-STALE-01 | P1 | **「上一集/下一集」按键注入从未实测**（最老悬案，链路完整） | 待认领 | 待办 | 多P视频切换，日志出现 `exec&cmd=prev&via=keyinj` 且切集成功 | 全库 `keyinj` 0 命中 |
+| T-STALE-02 | P1 | 应用分身是否真的隔离 userData | 待认领 | 待办 | 两个分身 `probe=paths` 的 userData 路径不同 | 若相同 → Cookie 会打架，需 `app.setPath('userData', ...)` |
+| T-STALE-03 | P2 | renderLimit 长列表定位 | 待认领 | 待办 | 长番剧跳第 50 集，列表自动定位到当前集 | `fix(renderlimit v1)` 已落盘 |
+| T-STALE-04 | P2 | 托盘 pixelmap 超限 | 待认领 | 待办 | 关播放窗→菜单刷新路径不再出现 `exceeds the limit` | 12-03 复现过一次 |
+| T-STALE-05 | P2 | `main.log` / `renderer.log` 读不到 | 待认领 | 待办 | `gather-logs.sh` 能拉到 Electron 侧日志 | `-b` 分支对 `files/logs/` 无权限 |
+
+## 三、日志观察（2026-12-06 导出，**未改代码**，待与 bug 线商议）
+
+> 来源：[sessions/2026-12-06-logreview.md](sessions/2026-12-06-logreview.md)
+> **纪律**：本节只记录"看到了什么"，不擅自修。确认后再升级成 §一 的正式任务。
+> 该日志对应 asar **`17f4565d`**（非当前基线 `5e5c635d`）。
+
+| 编号 | 观察 | 严重度 | 建议动作 | 状态 |
+|---|---|---|---|---|
+| **O-01** | **`gather-logs.sh` 过滤器漏掉渲染子进程**：app 日志 55,248 行，加上 `os_electron` 模式后 **547,696 行**（10 倍）。渲染子进程名是 `os_electron:Native_libadapter1`，不含 "bilibili"/"Electron"，被 `gather-logs.sh:139` 的 grep 全部丢弃。后果：`DequeueOutput failed` 在 app 日志 **0 次**、full 日志 **115 次** | 🔴 **最高** | 修 `gather-logs.sh` 的 grep 模式；建议另出 `hilog-render.txt` | 待商议 |
+| **O-02** | **报告口径污染：7 个探针名根本不存在**（`stall`/`v11`/`v12`/`share`/`pad-pause`/`boot-stale`/`renderlimit`，以及 `player-info`/`currentTime`）。合法探针只有 27 个 | 🔴 高 | 固化"合法探针名清单"，禁止把 0 次当失效证据 | 待商议 |
+| **O-03** | **`close-watchdog` 无日志埋点**：300ms 看门狗代码存在，接管时一行不打，出事无法取证 | 🟡 中 | 补 1 行埋点 | 待商议 |
+| **O-04** | **状态栏 pixelmap 超限 26 次**（`StatusbarManager`，非托盘路径）：几乎每次 `menu refreshed for player state` 都跟一次 | 🟡 中 | 查 `statusBar` 模块是否漏了托盘 v2/v3 的同款修复 | 待商议 |
+| **O-05** | `GetBrowserCloseResponse timeout after 250 cycles` 1 次（关 universal 窗后 2.7s 超时） | 🟡 中 | 确认是 `fix(s1)` 正常兜底还是异常 | 待商议 |
+| **O-06** | `Failed to move the window. Cause:{"code":1300010} window status:3` 1 次（紧跟在全屏退出后） | 🟢 低 | 历史只有现象无错误码，此码可作 `fs-exit` 参考 | 待商议 |
+| **O-07** | `boot-early-show` 开第二窗口时 `t+7929873ms`（2h12m 后仍走 early 分支） | 🟢 低 | 确认 `boot-smooth` 15s 几何锁是否受影响 | 待商议 |
+| **O-08** | `1901005` GPU 清理错误本轮**归零**（历史记为"黑盒不可修"） | 🟢 低 | 确认是修好了还是没触发；或从"不可修"移除 | 待商议 |
+| **O-09** | 预热裸播放窗（11:21:50 建、11:24:33 才加载真实内容） | ✅ 非问题 | 这是**官方预热设计**，`found`+`hooked` 正常 | 已排除 |
+
+### ✅ 本次确认健康（不必再查）
+
+全屏退出 **8/8 一级成功**（零 retry/stuck/STILL）、媒体桥 5 窗口全正常（`port=23333`）、
+`status received` 1,474 次节流正常、广告屏蔽 5 次、隐藏即暂停 4 次、分享接续 37 行、
+无 crash / ANR / render process gone / ECONNREFUSED。
+
+## 四、已完成（保留最近 20 条，便于回溯）
+
+| ID | 完成时间 | 任务 | 结果 | 证据 |
+|---|---|---|---|---|
+| T-2026-12-06-06 | 12-06 14:0x | `fix(guard v14)`：起播卡顿放行（v13 的 `guardMaxPos<5` 挡死 33% 场景） | asar `5e5c635d` / 63/63 | `REPORT-VERIFY-2026-12-06.md` §3 |
+| — | 12-05 23:58 | `fix(fs-exit v3)`：全屏退出主进程三级复验补发 | asar `17f4565d` / 62/62 | `REPORT-FSEXITV3-2026-12-05.md` |
+| — | 12-05 23:19 | `fix(guard v13)` + `fix(fs-exit v2)` | asar `020ec196` / 61/61 | `REPORT-GUARDV13-2026-12-05.md` |
+| — | 12-03 17:48 | `fix(warm-show v1)`：裸播放页误显示自愈 | asar `f6022c8c` / 58/58 | `REPORT-WARMSHOW-2026-12-03.md` |
+| — | 12-03 16:55 | `diag(boot-stale-player)`：白屏播放页诊断（无代码改动） | — | `REPORT-BOOTSTALE-2026-12-03.md` |
+| — | 11-28 23:04 | `fix(fs-exit v1)`：双击退全屏窗口不缩 | asar `d2857d34` / 55/55 | `share/REPORT-FSEXIT-2026-11-28.md` |
+| — | 11-27 20:07 | 上游 v1.20.0-1 → **v1.20.0-3** 迁移 | asar `652ad7c7` / 50/50 | `share/REPORT-UPSTREAM-2026-11-27.md` |
+| — | 11-11 12:21 | `feat(adblock v2)` 首页广告卡片屏蔽 | 主人实机确认 | `topics/adblock-2026-11-10.md` |

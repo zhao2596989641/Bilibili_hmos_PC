@@ -15,6 +15,10 @@ codes/bilibili-electron-HarmonyOS/.bitfun/
 /.workbuddy/memory/_backup/
 /.workbuddy/memory/_archive/
 
+# Python 缓存（内嵌 CPython 跑 tools/*.py 会生成）
+__pycache__/
+*.pyc
+
 # 备份 / 临时文件（构建源目录禁止出现 .bak，会整目录进 HAP）
 *.bak
 *.bak-*

@@ -1,0 +1,100 @@
+# STATUS · 当前状态（唯一真相源）
+
+> **本文件是"现在到底是什么状态"的唯一权威。** 其他任何文件（包括 `share/README.md`、
+> `.workbuddy/memory/MEMORY.md`、根目录 README）与本文冲突时，**以本文为准**。
+> 修改规则：动过 asar 或构建过 HAP 的人，**动手前 + 收工后各改一次**。
+> 最后更新：**2026-12-06 14:20**（上游跟进对话 · 只读核对，未改代码）
+
+---
+
+## 一、基线（每次都要现场量，别信文档）
+
+| 项 | 值 | 测量方式 / 时间 |
+|---|---|---|
+| **asar md5** | **`5e5c635d`** | `md5sum` · 2026-12-06 14:1x 实测 |
+| asar 大小 | 77,809,685 B | 同上 |
+| **补丁自检** | ✅ **63/63** | `verify_patches.py --expect-md5 5e5c635d` · 2026-12-06 实测 |
+| preload | 61,267 + 118,859 = **180,126 B** | 构建链四条断言全绿 |
+| **HAP** | `electron-default-signed.hap` / **315,089,943 B** / 2026-12-06 14:04 | `ls` |
+| HAP 内 asar | **= `5e5c635d`（一致）** ✅ | `verify_hap.py --expect-md5 5e5c635d` · 2026-12-06 实测 |
+| 版本号 | `versionName=1.20.0.2101` / `versionCode=102002101` | `AppScope/app.json5`（唯一源） |
+| 上游基线 | **v1.20.0-3**（前端 1.20.0.5175） | ⚠️ 上游已发 **v1.21.0-1**，见 [UPSTREAM.md](UPSTREAM.md) |
+| 回滚点 | `tools/backups/app.asar.bak-17f4565d`（上一版） | 目录实存 |
+
+### 基线链条（近 5 版）
+
+```
+d2857d34 (11-28 23:04, 55/55)  fix(fs-exit v1)
+  └─ f6022c8c (12-03 17:46, 58/58)  fix(warm-show v1)
+       └─ 020ec196 (12-05 23:16, 61/61)  fix(guard v13) + fix(fs-exit v2)
+            └─ 17f4565d (12-06 00:0x, 62/62)  fix(fs-exit v3)
+                 └─ 5e5c635d (12-06 14:04, 63/63)  fix(guard v14)   ★当前
+```
+
+---
+
+## 二、在办（谁在干什么，防止撞车）
+
+| 线 | 当前动作 | 目标文件 | 状态 |
+|---|---|---|---|
+| **上游跟进**（本对话） | 建 docs 体系；分析 12-06 导出日志；v1.21.0-1 只读预演待启动 | `docs/**`（不动 asar） | 🟡 进行中 |
+| **bug 修复** | `fix(guard v14)` 已构建待装机验收 | `media-bridge-snippet.js`、`main/app.js` | 🟢 已交付待验 |
+| **性能优化** | 无活动（测量工具 `PERF_SAMPLE_ENABLED=false` / `PERF_DIAG=false`） | — | ⏸ 暂停 |
+
+> **排队规则**：一次只让一条线动 asar。要动先去 `share/README.md` 报「线名 + 文件 + 预计改动」。
+
+---
+
+## 三、待实机验收（按优先级，附判据）
+
+> 共通前提：**先 `verify_hap.py` 确认包内 asar 是你以为的那版**，否则结论无效。
+
+| # | 项 | 补丁/模块 | 通过判据 | 状态 |
+|---|---|---|---|---|
+| 1 | **guard v14 起播卡顿放行** | `fix(guard v14)` | 点开新视频/稍后再看若卡在 0.x 秒，日志出现 `probe=guard ... nudge=1` | ⏳ 待验（v13 被 `guardMaxPos<5` 挡死的问题） |
+| 2 | **全屏退出缩窗长期稳定** | `fix(fs-exit v3)` | 双击退全屏后 `t+700ms fs=false`；不出现 `fs-exit-stuck` | 🔶 12-06 日志 8/8 一级成功，样本仍少 |
+| 3 | 裸播放页自愈 | `fix(warm-show v1)` | 从托盘恢复不再出白屏播放页 | 🔶 12-06 日志 0 次触发（未复现，即无误伤） |
+| 4 | 应用分身隔离 | `feat(appclone)` | 两个分身 `probe=paths` 的 userData 不同；`probe=bridgeport` 端口不同 | ⏳ 长期未验 |
+| 5 | renderLimit 长列表定位 | `fix(renderlimit v1)` | 长番剧跳第 50 集，列表自动定位 | ⏳ 长期未验 |
+| 6 | 「上一集/下一集」按键注入 | `window/sendKey` | 日志 `exec&cmd=prev&via=keyinj` | ⏳ **最老悬案**，从未见实机命中 |
+| 7 | 托盘 pixelmap 超限 | 托盘图标 v2/v3 | 关播放窗→菜单刷新路径不出现 `exceeds the limit` | ⚠️ 12-03 复现过一次，需再抓 |
+
+---
+
+## 四、已确认不可修（黑盒 / 不在我们范围）
+
+| # | 项 | 归属 | 说明 |
+|---|---|---|---|
+| 1 | `Adapter` GPU 清理错误 `1901005` | libelectron | 黑盒，改不了 |
+| 2 | `process.execPath` 指向 `entry/` 模块 | libelectron | 黑盒 |
+| 3 | `SetWindowType: permission denied` | libelectron / WMS | 黑盒 |
+| 4 | 托盘 `not have subMenuItems` | 系统 | 提示噪音，功能正常 |
+| 5 | **OHOS 硬解桥僵死**（`DequeueOutput failed` + `wait for key`） | libelectron | 只能靠 preload 侧自愈缩短，不能根治 |
+| 6 | **HTML5 全屏的窗口侧实现** | libelectron | `requestFullscreen` → `OhosToplevelWindow`，只能从渲染层补信号（fs-exit 系列即为此） |
+| 7 | `Drain failed. Illegal state:3` | libelectron | 播放器侧，黑盒 |
+| 8 | HDR / AI-HDR | 已结案 | 实测发灰，无解，代码已删 |
+| 9 | 系统级小窗 / 画中画 | 死路 | PiP API 不 resolve；preload 隔离世界无法改原型 |
+| 10 | 应用接续（PC 作源端） | 暂放 | 手机→PC 可用；PC 不被系统发现 |
+
+---
+
+## 五、阻塞 / 已知风险
+
+| 项 | 影响 | 现状 |
+|---|---|---|
+| 上游已发 **v1.21.0-1**，我们停在 v1.20.0-3 | 前端大版本差一代（1.21.0.5258 vs 1.20.0.5175），7 个补丁锚点面临重落 | 🟡 已立项，见 [UPSTREAM.md](UPSTREAM.md) |
+| 🔴 **`hilog-app.txt` 漏掉渲染子进程日志** | 解码器僵死（`DequeueOutput failed`）在 app 日志里 **0 次可见**，full 日志 115 次。**过去所有基于 app 日志的卡顿结论都可能失真** | 🔴 已记录 O-01，待与 bug 线商议修 `gather-logs.sh` |
+| 🔴 **报告口径污染：多个"探针"根本不存在** | `stall`/`v11`/`v12`/`share`/`pad-pause`/`boot-stale`/`renderlimit` 都不是 probe event，把它们的 0 次当失效证据会得出错误结论 | 🔴 已记录 O-02，合法探针清单见 [PLAYBOOK](PLAYBOOK.md) §4.2 |
+| `hdc` 在沙箱内不可用 | 装机、抓日志全靠主人手动 | 长期 |
+| 日志抓取会中途断线 | 11-28 那次"看着长其实早断" | ⚠️ 每次抓完必须 `wc -l` + 核对尾部时间戳 |
+| 仓库无远程备份以外的手段 | ArkTS 两月改动只存在于工作区 | 🔴 禁止 `reset --hard` / `clean -fd` |
+| `main.log` / `renderer.log` 读不到 | Electron 侧日志长期缺失 | `gather-logs.sh` 的 `-b` 分支对 `files/logs/` 无权限 |
+| **5 个 commit 待推 GitHub** | 本地领先 `github/main` 5 个提交（12-03 ~ 12-06 全部工作），`gitcode` 已同步 | 🟡 需补推 |
+
+---
+
+## 六、下一轮建议（不构成承诺，需主人拍板）
+
+1. **v1.21.0-1 只读预演**（本对话）：下载 → 解包 → `verify_patches --asar` → 锚点存活率表，**不换包**。
+2. **guard v14 装机验收**（主人 + bug 线）：现有 HAP 直接装，只需"点开视频卡住"时能出 `nudge=1`。
+3. **docs 体系落地后的第一件事**：把所有"待验"项按 `TASKS.md` 逐个认领，避免长期悬空。
