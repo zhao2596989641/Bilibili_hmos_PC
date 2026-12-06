@@ -89,7 +89,9 @@ d2857d34 (11-28 23:04, 55/55)  fix(fs-exit v1)
 | 日志抓取会中途断线 | 11-28 那次"看着长其实早断" | ⚠️ 每次抓完必须 `wc -l` + 核对尾部时间戳 |
 | 仓库无远程备份以外的手段 | ArkTS 两月改动只存在于工作区 | 🔴 禁止 `reset --hard` / `clean -fd` |
 | `main.log` / `renderer.log` 读不到 | Electron 侧日志长期缺失 | `gather-logs.sh` 的 `-b` 分支对 `files/logs/` 无权限 |
-| **5 个 commit 待推 GitHub** | 本地领先 `github/main` 5 个提交（12-03 ~ 12-06 全部工作），`gitcode` 已同步 | 🟡 需补推 |
+| 项 | 影响 | 现状 |
+|---|---|---|
+| **5 个 commit 待推 GitHub** | ✅ **已解决**（12-06 补推，两端 HEAD 均为 `e35ec93`） | 🟢 |
 
 ---
 

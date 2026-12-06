@@ -24,6 +24,9 @@
 | 12-06 14:2x | 上游跟进 | diag | **重大发现 O-02**：报告里 7 个探针名根本不存在（`stall`/`v11`/`v12`/`share`/`pad-pause`/`boot-stale`/`renderlimit`），合法探针仅 27 个 | `docs/sessions/2026-12-06-logreview.md` §5.5 | 无 |
 | 12-06 14:3x | 上游跟进 | docs | 记录日志中 9 条观察（O-01~O-09），**不改代码**，待与 bug 线商议 | `docs/TASKS.md` §三 | 无 |
 | 12-06 14:4x | 上游跟进 | docs | 发现上游已发 **v1.21.0-1**（前端 1.21.0.5258），现有文档全部停在 v1.20.0-3 | `docs/UPSTREAM.md` | 无 |
+| 12-06 14:5x | 上游跟进 | docs | 根目录 9 份 HANDOFF/REPORT 移入 `share/`（逐字节校验一致，纯归档）；README 基线更新为 `5e5c635d`/63-63 并指向 docs | commit `ab637e5` | 无 |
+| 12-06 14:5x | 上游跟进 | docs | `share/README.md` 状态源降级为镜像，指向 `docs/STATUS.md` | commit `e35ec93` | 无 |
+| 12-06 14:5x | 上游跟进 | docs | **双端推送成功**：GitHub `45c59af..e35ec93`（补推 5 个历史提交，LFS 311MB）+ GitCode 同步 | 两端 HEAD 均为 `e35ec93` | 无 |
 
 ## 2026-12-05 ~ 12-06 · bug 修复对话
 
