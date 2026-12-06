@@ -33,6 +33,14 @@
 | 12-06 15:2x | 上游跟进 | docs | **文档大扫除**：README / share/README / 3 份 HANDOFF / tools/README / docs 内部，共修 20+ 处过时数字与失效命令 | `docs/sessions/2026-12-06-doccleanup.md` | 无 |
 | 12-06 15:2x | 上游跟进 | docs | **废弃 WorkBuddy 记忆机制**：topics 17 份 → `docs/reference/`，每日日志 23 份 → `docs/history/daily/`，MEMORY.md 拆解并入 docs，原目录留存根 | 迁移 0 字节差异（md5 校验） | 无 |
 | 12-06 15:2x | 上游跟进 | docs | 主人定：**上游 v1.21.0-1 先不跟进** | `docs/STATUS.md` §六 | 无 |
+| 12-06 23:0x | 上游跟进 | **diag** | **纠正上一轮错误**：上游最新不是 v1.21.0-1，而是 **v1.21.0-2**（12-05 发布，前端 1.21.0.5282） | `docs/UPSTREAM.md` §二 | 无 |
+| 12-06 23:0x | 上游跟进 | **diag** | 下载 v1.21.0-2 纯 asar 包并校验 sha256（`f2f23eb4…` 一致）；解包得 78,392,599B / 7,848 文件 | `.workbuddy/tmp/v1212/`（gitignore） | 无 |
+| 12-06 23:0x | 上游跟进 | **diag** | 真实文件级对比：新增 **88** / 删除 **79** / 内容变化 **64**；**7 个补丁载体全部重编译** | 评估报告 §3 | 无 |
+| 12-06 23:0x | 上游跟进 | **diag** | 🔴 关键发现：上游把 **`getCommonWebPreference` 改成带参函数**（`U ? "bili-preload.js" : 混淆名`），但**没修"无参拿到错 preload"的 bug**；我们的 A5 要从 17 处改 14 处（6 处无参） | 评估报告 §5.1 / Q1 | 无 |
+| 12-06 23:0x | 上游跟进 | **diag** | 🔴 纠正自己的错误理解：我们的 preload **header 不是"上游 preload 前 N 字节"**，而是「上游前 245B + 我们插入的 ~24KB 主题段」；**已实测 245B 插入点在新包完全存活** | 评估报告 §5.3 / Q3 | 无 |
+| 12-06 23:0x | 上游跟进 | **diag** | 识别上游 **2 个新功能**：UP主旅行足迹地图（`travel-trace-map`，加密 15KB）、页面缩放提示（`PageScaleTip`） | 评估报告 §4 | 无 |
+| 12-06 23:0x | 上游跟进 | **diag** | 用 `verify_patches --asar` 实测新原包：62 项失败 / 2 项通过（**预期**，新原包本就没我们补丁）；工具自动识别新 hash 正常 | 评估报告 §5.5 | 无 |
+| 12-06 23:0x | 上游跟进 | docs | 产出**完整迁移评估报告**；UPSTREAM / STATUS / TASKS 同步；**未改任何代码、未换包** | `sessions/2026-12-06-upstream-migration-assessment.md` | 无 |
 
 ## 2026-12-05 ~ 12-06 · bug 修复对话
 

@@ -3,7 +3,7 @@
 > **本文件是"现在到底是什么状态"的唯一权威。** 其他任何文件（包括 `share/README.md`、
 > `docs/reference/`、根目录 README）与本文冲突时，**以本文为准**。
 > 修改规则：动过 asar 或构建过 HAP 的人，**动手前 + 收工后各改一次**。
-> 最后更新：**2026-12-06 15:25**（上游跟进对话 · docs 大扫除 + 修 gather-logs，未改 asar）
+> 最后更新：**2026-12-06 23:00**（上游跟进对话 · v1.21.0-2 迁移评估完成，未改 asar）
 
 ---
 
@@ -37,7 +37,7 @@ d2857d34 (11-28 23:04, 55/55)  fix(fs-exit v1)
 
 | 线 | 当前动作 | 目标文件 | 状态 |
 |---|---|---|---|
-| **上游跟进**（本对话） | docs 大扫除 + 废弃 WorkBuddy 记忆机制 + 修 `gather-logs.sh` | `docs/**`、`tools/gather-logs.sh`（**不动 asar**） | 🟡 进行中 |
+| **上游跟进**（本对话） | v1.21.0-2 迁移评估**已完成**，等 bug 线核验 5 个问题 | `docs/**`（**不动 asar**） | 🟡 等核验 |
 | **bug 修复** | `fix(guard v14)` 已构建待装机验收 | `media-bridge-snippet.js`、`main/app.js` | 🟢 已交付待验 |
 | **性能优化** | 无活动（测量工具 `PERF_SAMPLE_ENABLED=false` / `PERF_DIAG=false`） | — | ⏸ 暂停 |
 
@@ -82,7 +82,7 @@ d2857d34 (11-28 23:04, 55/55)  fix(fs-exit v1)
 
 | 项 | 影响 | 现状 |
 |---|---|---|
-| 上游已发 **v1.21.0-1**，我们停在 v1.20.0-3 | 前端大版本差一代（1.21.0.5258 vs 1.20.0.5175），7 个补丁锚点面临重落 | 🟡 已立项，见 [UPSTREAM.md](UPSTREAM.md)（主人 12-06 定：**先不跟进**） |
+| 上游已发 **v1.21.0-2**（12-05），我们停在 v1.20.0-3 | 前端差一代（1.21.0.5282 vs 1.20.0.5175），**7 个补丁载体全部重编译** | 🟡 **评估已完成**（[报告](sessions/2026-12-06-upstream-migration-assessment.md)）：可行，约 1–2 天；**等 bug 线核验 5 个问题**后再拍板 |
 | 🔴 **`hilog-app.txt` 漏掉渲染子进程日志** | 解码器僵死（`DequeueOutput failed`）在 app 日志里 **0 次可见**，full 日志 101 次。**过去所有基于 app 日志的卡顿结论都可能失真** | ✅ **已修**（`fix(gather-logs v4)`，新增 `hilog-render.txt` / `hilog-render-err.txt` + 僵死报警），待实机验证 |
 | 🔴 **报告口径污染：多个"探针"根本不存在** | `stall`/`v11`/`v12`/`share`/`pad-pause`/`boot-stale`/`renderlimit` 都不是 probe event，把它们的 0 次当失效证据会得出错误结论 | 🔴 已记录 O-02，合法探针清单见 [PLAYBOOK](PLAYBOOK.md) §4.2 |
 | `hdc` 在沙箱内不可用 | 装机、抓日志全靠主人手动 | 长期 |
