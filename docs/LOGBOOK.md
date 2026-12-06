@@ -20,13 +20,19 @@
 | 11-29 → 12-06 | 上游跟进 | docs | 建立 `docs/` 体系（STATUS/TASKS/LOGBOOK/UPSTREAM/PLAYBOOK/sessions） | `docs/README.md` | 无 |
 | 12-06 14:0x | 上游跟进 | verify | 现场复量基线：`5e5c635d` / 63/63 / HAP 内一致 | `docs/STATUS.md` §一 | 无 |
 | 12-06 14:1x | 上游跟进 | diag | 分析 `export-20261206-135801`（55,248 行应用日志，覆盖 11:21–13:57） | `docs/sessions/2026-12-06-logreview.md` | 无 |
-| 12-06 14:2x | 上游跟进 | diag | **重大发现 O-01**：`gather-logs.sh` 过滤掉渲染子进程（`os_electron:Native_libadapter*`），app 日志 55,248 行 vs 加上模式后 547,696 行；`DequeueOutput failed` 在 app 日志 0 次、full 日志 115 次 | `docs/TASKS.md` O-01 | 无 |
+| 12-06 14:2x | 上游跟进 | diag | **重大发现 O-01**：`gather-logs.sh` 过滤掉渲染子进程（`os_electron:Native_libadapter*`），app 日志 55,248 行 vs 加上模式后 547,696 行；`DequeueOutput failed` 在 app 日志 0 次、full 日志 101 次 | `docs/TASKS.md` O-01 | 无 |
 | 12-06 14:2x | 上游跟进 | diag | **重大发现 O-02**：报告里 7 个探针名根本不存在（`stall`/`v11`/`v12`/`share`/`pad-pause`/`boot-stale`/`renderlimit`），合法探针仅 27 个 | `docs/sessions/2026-12-06-logreview.md` §5.5 | 无 |
 | 12-06 14:3x | 上游跟进 | docs | 记录日志中 9 条观察（O-01~O-09），**不改代码**，待与 bug 线商议 | `docs/TASKS.md` §三 | 无 |
 | 12-06 14:4x | 上游跟进 | docs | 发现上游已发 **v1.21.0-1**（前端 1.21.0.5258），现有文档全部停在 v1.20.0-3 | `docs/UPSTREAM.md` | 无 |
 | 12-06 14:5x | 上游跟进 | docs | 根目录 9 份 HANDOFF/REPORT 移入 `share/`（逐字节校验一致，纯归档）；README 基线更新为 `5e5c635d`/63-63 并指向 docs | commit `ab637e5` | 无 |
 | 12-06 14:5x | 上游跟进 | docs | `share/README.md` 状态源降级为镜像，指向 `docs/STATUS.md` | commit `e35ec93` | 无 |
 | 12-06 14:5x | 上游跟进 | docs | **双端推送成功**：GitHub `45c59af..e35ec93`（补推 5 个历史提交，LFS 311MB）+ GitCode 同步 | 两端 HEAD 均为 `e35ec93` | 无 |
+| 12-06 15:0x | 上游跟进 | docs | 补记 LOGBOOK 后提交 `2f6bc60`，双端同步 | HEAD `2f6bc60` | 无 |
+| 12-06 15:1x | 上游跟进 | **fix** | **`fix(gather-logs v4)`**：新增 `hilog-render.txt` / `hilog-render-err.txt`，解码器僵死主动报警。实测 render 49.3 万行、E 级 26.1 万行、`DequeueOutput failed` 101 次 | `tools/gather-logs.sh` | 无 |
+| 12-06 15:1x | 上游跟进 | docs | 纠正上轮错误：`DequeueOutput` 115 → **101**（115 含 14 条 W 级 `End of stream`），全库改口 | `docs/PLAYBOOK.md` §4.2 | 无 |
+| 12-06 15:2x | 上游跟进 | docs | **文档大扫除**：README / share/README / 3 份 HANDOFF / tools/README / docs 内部，共修 20+ 处过时数字与失效命令 | `docs/sessions/2026-12-06-doccleanup.md` | 无 |
+| 12-06 15:2x | 上游跟进 | docs | **废弃 WorkBuddy 记忆机制**：topics 17 份 → `docs/reference/`，每日日志 23 份 → `docs/history/daily/`，MEMORY.md 拆解并入 docs，原目录留存根 | 迁移 0 字节差异（md5 校验） | 无 |
+| 12-06 15:2x | 上游跟进 | docs | 主人定：**上游 v1.21.0-1 先不跟进** | `docs/STATUS.md` §六 | 无 |
 
 ## 2026-12-05 ~ 12-06 · bug 修复对话
 

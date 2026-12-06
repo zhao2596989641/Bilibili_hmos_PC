@@ -56,9 +56,19 @@
    与 `STATUS.md` 不符 → **先改文档，再做事**，并在 LOGBOOK 记一笔"发现漂移"。
 3. **跑基线自检**：
    ```bash
-   # 注意：python3 tools/xxx.py 直接跑会报"桥调用失败"，用 runpy 变通
-   python3 -c "import os,runpy,sys; os.chdir('$PWD'); sys.argv=['tools/verify_patches.py','--expect-md5','<STATUS里的md5>']; runpy.run_path('tools/verify_patches.py', run_name='__main__')"
+   export PROJ=/storage/Users/currentUser/Documents/codes/bilibili_hmos
+   cd $PROJ
+   MD5=$(grep -o '`[0-9a-f]\{8\}`' docs/STATUS.md | head -1 | tr -d '`')
+
+   python3 tools/verify_patches.py --expect-md5 "$MD5"    # 期望 63/63
+   python3 tools/verify_hap.py --expect-md5 "$MD5"        # 期望包内 asar 一致
    ```
+   > 若报「python3：桥调用失败」（偶发），用 runpy 变通 —— 注意 `sys.argv[0]` 放占位 `'x'`，
+   > 别把脚本名塞进去（会被 argparse 当位置参数）：
+   > ```bash
+   > python3 -c "import os,runpy,sys; os.chdir('$PROJ'); sys.argv=['x','--expect-md5','$MD5']; runpy.run_path('tools/verify_patches.py', run_name='__main__')"
+   > ```
+
    不绿 → **停在原地**，先查是不是有人改到一半。
 4. **读 [TASKS.md](TASKS.md)** 找属于自己的那一条；没派活就问主人，别自选。
 5. **读 [PLAYBOOK.md](PLAYBOOK.md)** 的"红线"和"环境坑"两节（不读会重复踩）。
@@ -121,9 +131,11 @@ git push gitcode main     # gitcode 是兜底，优先保证它能上去
 | 旧文件 | 新定位 |
 |---|---|
 | `share/README.md` | **跨线排队入口**（谁要动 asar 先在这里报）+ 指向 `docs/STATUS.md`。它的"当前状态"段降级为镜像，**以 STATUS.md 为准** |
-| `share/HANDOFF-*.md` | 历史交接快照，架构/SOP 部分仍可读，基线数字作废 |
+| `share/HANDOFF-*.md` | 历史交接快照（已加"历史快照"横幅），架构/SOP 部分仍可读，基线数字作废 |
 | `share/REPORT-*.md`、根目录 `REPORT-*.md` | 单轮专题报告，**证据价值最高**，在做同类问题时先搜这里 |
-| `.workbuddy/memory/` | 每日记忆与专题，**保留**，作为 LOGBOOK 的原始素材库 |
+| `docs/reference/` | 原 `.workbuddy/memory/topics/` 的 17 份专题（断流、补丁审计、HDR…），**内容保留、数字作废** |
+| `docs/history/daily/` | 原 `.workbuddy/memory/2026-*.md` 的 23 份每日日志，一手记录 |
+| `~~.workbuddy/memory/~~` | ⛔ **已废弃（2026-12-06）**：那是 WorkBuddy 自己的记忆系统（MEMORY.md 自动注入 + 每日日志），不是 DSH 的机制。内容已迁入 `reference/` 与 `history/daily/`，原目录只留一个存根 |
 | 根目录 `README.md` | 对外说明（给陌生人看的），不追求时效 |
 
 ---
@@ -138,8 +150,15 @@ docs/
 ├── LOGBOOK.md                      ← AI 活动流水账
 ├── UPSTREAM.md                     ← 上游跟进
 ├── PLAYBOOK.md                     ← 经验与坑
-├── sessions/
+├── sessions/                       ← 单轮详细过程
 │   ├── 2026-11-29-upstream.md
-│   └── 2026-12-06-logreview.md
-└── history/                        ← 历史长文（只读）
+│   ├── 2026-12-06-logreview.md
+│   └── 2026-12-06-doccleanup.md
+├── reference/                      ← 专题资料（原 .workbuddy/memory/topics）
+│   ├── README.md                   （按价值排序的索引）
+│   └── *.md                        17 份根因分析/审计/清单
+└── history/
+    └── daily/                      ← 历史每日日志（原 .workbuddy/memory/2026-*.md）
+        ├── README.md
+        └── 2026-*.md               23 份
 ```

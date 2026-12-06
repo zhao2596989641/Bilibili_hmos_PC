@@ -1,5 +1,10 @@
 # 交接文档 · 哔哩哔哩鸿蒙版（bilibili_hmos）
 
+> 🟥 **历史快照（截至 2026-11-27（基线 652ad7c7 / 50 项））**
+> 本文件**不再是状态源**，其中的基线 md5 / verify 项数 / 文件大小**全部过期**。
+> 当前状态 → [`../docs/STATUS.md`](../docs/STATUS.md)　经验与坑 → [`../docs/PLAYBOOK.md`](../docs/PLAYBOOK.md)
+> 架构、根因分析、SOP **仍然有效**，可当一手证据使用。
+
 > **2026-11-27 20:1x 再更新（最新）**：**已追平上游 v1.20.0-3**。当前基线 **`652ad7c7`**（77,792,892B，**50/50**）＝上游 v1.20.0-3 原包（`e9681e7b`）+ 7 文件补丁；HAP（20:07 / 315,004,336B）由 dsh 本机 `devecocli build` 自构建并 `verify_hap` 核验一致。**上游原包相对 v1.20.0-1 只有 `index.js` 变了（+2632B）**；我们 B2 的 `APP_HASH_CODE` backport 已按「上游优先」撤除，改由上游实现承担；`fix(player-core-url)` 绕行维持撤除。迁移细节与走查清单 → `REPORT-UPSTREAM-2026-11-27.md`。**§2 的 `005f9656` 只是 15:50 快照，读 §2 时以本条为准。**
 >
 > **2026-11-27 19:55 更新**：基线曾到 **`8c61fd69`**（第一轮 B1–B9 + 第二轮冷启动白色小窗修复，50/50；HAP 19:48 / 314,996,145B；含 `share-thumb-cleanup v1`）。一键日志：`sh tools/gather-logs.sh`（用户系统终端，v2 已加 `--level D` + 全量 hilog）。
@@ -189,7 +194,7 @@ git status → 几十个 M（全部是我们的改动，未提交）
 | 构建工具 | DevEco Studio（主人手动构建）；命令行 hvigor 也可 |
 | SDK | compileSdk / targetSdk **26.0.0**；compatibleSdk **6.0.0(20)** |
 | 签名 | `build-profile.json5` → signingConfig `default`，证书在 `/storage/Users/currentUser/.ohos/config/default_bilibili-electron-HarmonyOS*`（自动签名已配好） |
-| Node（校验 JS） | `/data/storage/el1/bundle/libs/arm64/node/bin/node` |
+| Node（校验 JS） | `~/.harmonybrew/bin/node` |
 | git | `~/.harmonybrew/bin/git`（PATH 默认无） |
 
 ### 4.2 构建
@@ -642,7 +647,7 @@ python3 tools/read_asar.py <asar> ls render/assets
 python3 tools/read_asar.py <asar> cat render/index.html /tmp/out.html
 
 # 语法
-(unset NODE_OPTIONS; /data/storage/el1/bundle/libs/arm64/node/bin/node --check <file>)
+(unset NODE_OPTIONS; ~/.harmonybrew/bin/node --check <file>)
 
 # 备份链
 ls -lat tools/backups/app.asar.bak-* | head

@@ -19,7 +19,9 @@
 #
 # 采集内容：
 #   1) hilog（流式模式：整段会话；事后模式：环形缓冲最后 ~10 秒）
-#      → hilog-full.txt（原始）+ hilog-app.txt（只留本应用相关行，推荐先看这个）
+#      → hilog-full.txt（原始）
+#      + hilog-app.txt（主进程/ArkTS，推荐先看这个）
+#      + hilog-render.txt / hilog-render-err.txt（渲染子进程，解码器/GPU，卡顿看这个）
 #   2) Electron 主进程日志：<userData>/logs/main.log（electron-log）+ 轮转文件
 #   3) 状态文件：.runtime / bilibili-flags.conf / bridge_port.txt / logs 目录清单
 #   4) 设备与版本信息
@@ -135,13 +137,50 @@ fi
 fi  # /SKIP_HILOG
 
 # 应用相关行单独抽一份：全量 hilog 里 99% 是系统噪音，先看这个
+#
+# fix(gather-logs v4, 2026-12-06): 渲染子进程的日志此前被整体丢弃。
+#   现象：hilog-app.txt 里解码器错误一条都没有，但 full 日志里 115 条
+#         `OhosVideoDecoder::DequeueOutput failed`。
+#   根因：渲染子进程的进程名是 `os_electron:Native_libadapter1`，行首形如
+#         `E A00000/os_electron:Native_libadapter1/chromium: ...`，
+#         既不含 "bilibili" 也不含 "Electron"（是 os_electron，小写 s、
+#         且 "/" 前就被截断），所以下面那条 grep 一条都匹配不到。
+#   实测：同一份日志，原模式 55,248 行 → 加上 os_electron 后 547,696 行（10 倍）。
+#   修法：不把它们混进 hilog-app.txt（23 万行会淹没主进程信息），
+#         单独出 hilog-render.txt；hilog-app.txt 保持原口径。
+#         另外补一份 hilog-render-err.txt 只装 E 级，抓卡顿时先看这个。
 if [ -s "$OUT/hilog-full.txt" ]; then
   grep -E "bilibili|WebEngine|MediaSession|AppWindow|PlayerService|\[Index\]|statusBar|ShareMeta|Electron|JsEnv" \
     "$OUT/hilog-full.txt" >"$OUT/hilog-app.txt" 2>/dev/null || true
+
+  # 渲染子进程（解码器 / GPU / chromium）—— 卡顿排查的关键证据在这里
+  grep -a "os_electron:Native_libadapter" \
+    "$OUT/hilog-full.txt" >"$OUT/hilog-render.txt" 2>/dev/null || true
+  if [ -s "$OUT/hilog-render.txt" ]; then
+    grep -a " E " "$OUT/hilog-render.txt" >"$OUT/hilog-render-err.txt" 2>/dev/null || true
+  fi
+
   if [ -s "$OUT/hilog-app.txt" ]; then
     echo "   [ok] 应用相关行 $(wc -l <"$OUT/hilog-app.txt") 行 -> hilog-app.txt"
   else
     echo "   [warn] hilog-app.txt 为空：这段窗口里应用没打日志（或日志已被缓冲冲掉）"
+  fi
+
+  if [ -s "$OUT/hilog-render.txt" ]; then
+    echo "   [ok] 渲染子进程 $(wc -l <"$OUT/hilog-render.txt") 行 -> hilog-render.txt"
+    if [ -s "$OUT/hilog-render-err.txt" ]; then
+      echo "        其中 E 级 $(wc -l <"$OUT/hilog-render-err.txt") 行 -> hilog-render-err.txt"
+      # 解码器僵死是播放卡顿的根因，出现就必须大声提示
+      # 注意只数 "DequeueOutput failed"：同前缀的 "DequeueOutputBuffer ... End of stream"
+      # 是 W 级正常收尾，那不是故障。
+      N_DEC=$(grep -ac "DequeueOutput failed" "$OUT/hilog-render-err.txt" 2>/dev/null || echo 0)
+      if [ "$N_DEC" -gt 0 ] 2>/dev/null; then
+        echo "   [!!] 解码器僵死 DequeueOutput failed ×$N_DEC —— 播放卡顿证据，见 hilog-render-err.txt"
+      fi
+    fi
+  else
+    echo "   [warn] 没抓到渲染子进程日志（os_electron:Native_libadapter*）："
+    echo "          可能这段窗口里没开播放窗，或 hilog 缓冲已被冲掉"
   fi
 fi
 
@@ -232,7 +271,10 @@ if tar -czf "$ARCHIVE" -C "$OUT" . 2>/dev/null; then
   echo
   echo "✅ 日志已导出：$ARCHIVE"
   echo "   目录：$OUT"
-  echo "   把 tar.gz 发给本鲸鱼娘即可；先看 hilog-app.txt（应用行），再看 hilog-full.txt（原始全量）。"
+  echo "   把 tar.gz 发给本鲸鱼娘即可。阅读顺序："
+  echo "     hilog-app.txt        —— 主进程/ArkTS 行为（窗口、托盘、桥、fs-exit…）"
+  echo "     hilog-render-err.txt —— 渲染子进程 E 级（解码器僵死/GPU，卡顿看这个）"
+  echo "     hilog-full.txt       —— 原始全量（前两个都找不到线索时再看）"
   echo "   下次要抓整段会话：先 --start，用完再 --stop（事后 dump 只有 ~10 秒）。"
 else
   echo

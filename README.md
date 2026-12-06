@@ -44,21 +44,27 @@
 ├── codes/bilibili-electron-HarmonyOS/   ★ 权威工程（构建的是它）
 │   ├── AppScope/                        应用配置（版本号唯一源）
 │   ├── electron/                        ArkTS 应用壳（EntryAbility / Index / 托盘 / Dock）
-│   ├── web_engine/                      ArkTS 浏览器能力层（133 个 .ets adapter）
+│   ├── web_engine/                      ArkTS 浏览器能力层（web_engine 117 个 .ets）
 │   └── web_engine/src/main/resources/resfile/resources/
 │       ├── app.asar                     ← 补丁载体（Git LFS）
 │       └── app/                          解包副本（改 asar 时同步用）
 ├── tools/                               工具链
-│   ├── verify_patches.py                补丁锚点自检（52 项 + preload 构建链 + md5）
+│   ├── verify_patches.py                补丁锚点自检（63 项 + preload 构建链 + md5）
 │   ├── patch_asar.py                    单文件替换 asar（自动备份 + 全量校验）
 │   ├── read_asar.py                     asar 只读工具
 │   ├── verify_hap.py                    校验 HAP 内 asar == 构建源
 │   ├── gather-logs.sh                   一键导出真机日志（流式，见下）
 │   ├── merge3.py                        上游迁移用的三方合并器
 │   └── preload_header.bin               preload 固定头部
-├── share/                               跨对话协作状态源（README.md = 唯一状态）
-├── .workbuddy/memory/                   项目记忆（MEMORY.md + topics + 每日日志）
-├── HANDOFF-*.md / REPORT-*.md           交接与专项报告
+├── docs/                                ★ 文档中枢（STATUS = 唯一状态源）
+│   ├── STATUS.md                        当前基线 / 待验 / 阻塞
+│   ├── PLAYBOOK.md                      红线 / 环境坑 / 测量陷阱
+│   ├── UPSTREAM.md                      上游跟进与追平 SOP
+│   ├── TASKS.md                         任务台账
+│   ├── LOGBOOK.md                       AI 活动流水账
+│   ├── reference/                       专题资料（原 .workbuddy/memory/topics）
+│   └── history/daily/                   历史每日日志
+├── share/                               跨线排队入口 + 历史交接/报告归档
 └── LICENSE / NOTICE.md                  许可与致谢
 ```
 
@@ -86,7 +92,7 @@ node <devecocli>/cli.js build --product default --build-mode debug
 ### 4.3 构建后必做
 
 ```bash
-python3 tools/verify_hap.py --expect-md5 3150fb1f   # 确认包内 asar 是不是你以为的那版
+python3 tools/verify_hap.py --expect-md5 5e5c635d   # 确认包内 asar 是不是你以为的那版
 ```
 > 本项目历史上出现过两次「代码改了但构建用了旧包」，白查一轮日志。这一步不能省。
 
@@ -103,10 +109,10 @@ node --check /tmp/p.js
 python3 /path/to/tools/patch_asar.py app.asar main/assets/bili-preload.js /tmp/p.js --dry-run
 python3 /path/to/tools/patch_asar.py app.asar main/assets/bili-preload.js /tmp/p.js
 cp /tmp/p.js app/main/assets/bili-preload.js        # 同步磁盘副本
-python3 /path/to/tools/verify_patches.py            # 必须仍 52/52
+python3 /path/to/tools/verify_patches.py            # 必须仍 63/63
 ```
 
-- `preload = preload_header.bin + media-bridge-snippet.js`（当前 61,267 + 106,387 = 167,654B），**必须增量改**；
+- `preload = preload_header.bin + media-bridge-snippet.js`（当前 61,267 + 118,859 = 180,126B），**必须增量改**；
 - 构建源目录**禁止**放 `.bak`（会整目录进 HAP，曾多带 72MB）。
 
 ## 六、抓真机日志（重要）

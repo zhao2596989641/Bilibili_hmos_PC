@@ -13,9 +13,31 @@ HDC=/path/to/hdc sh tools/gather-logs.sh   # 显式指定 hdc
 
 采集：流式模式整段 `hdc shell hilog`；事后模式先 `hilog -x` 全量兜底，再
 `devecocli log --bundle-name com.bilibili.ohos_electron --level D`（v1 没加 level，只拿到 16 行 W/E，
-应用 info 日志全丢——2026-11-27 主人实测）→ `hilog-app.txt` 只留应用行。
+应用 info 日志全丢——2026-11-27 主人实测）
 + Electron `logs/main.log`（v3 用 `hdc shell -b <bundle>` 读应用私有目录，普通 shell 是 Permission denied）
 + `.runtime` / `bilibili-flags.conf` / `bridge_port.txt` + 设备/版本信息 + 构建源 asar md5，最后打 `tar.gz`。
+
+**产出四份 hilog（v4 起）**：
+
+| 文件 | 内容 | 什么时候看 |
+|---|---|---|
+| `hilog-app.txt` | 主进程 / ArkTS 行为（窗口、托盘、桥、fs-exit…） | **先看这个** |
+| `hilog-render.txt` | 渲染子进程（`os_electron:Native_libadapter*`）全量 | 卡顿 / 解码 / GPU 问题 |
+| `hilog-render-err.txt` | 上者的 E 级 | **卡顿排查首选** |
+| `hilog-full.txt` | 原始全量 | 前三个都没线索时 |
+
+> 🔴 **v4 修的是一个长期的观测盲区**（2026-12-06 发现）：
+> 渲染子进程的进程名是 `os_electron:Native_libadapter1`，行首形如
+> `E A00000/os_electron:Native_libadapter1/chromium: ...`，
+> **既不含 "bilibili" 也不含 "Electron"**（是 `os_electron`，小写 s，且 `/` 前就截断），
+> 所以 v3 及以前那条 grep 一条都匹配不到它。
+> 实测同一份日志：原模式 55,248 行 → 加上 `os_electron` 后 547,696 行（**10 倍**）。
+> 后果：`DequeueOutput failed`（OHOS 解码器僵死 = 播放卡顿根因）在 `hilog-app.txt` 里
+> **0 条可见**、在 full 日志里 **101 条**。
+>
+> v4 起：单独出 `hilog-render.txt` / `hilog-render-err.txt`，**且出现 `DequeueOutput failed`
+> 会主动打印报警行**（只数 `failed`，不数正常收尾的 `DequeueOutputBuffer ... End of stream`）。
+
 **排查前先 `--start`，用完 `--stop`；事后 dump 只有 ~10 秒。**
 
 ## ⭐ asar_grep.py — 不解包直接搜 asar 内容（2026-11-28 新增）
@@ -32,7 +54,8 @@ python3 tools/asar_grep.py <app.asar> 'window/setFullScreen' 'leaveFullScreen' '
 
 ```bash
 # A=旧上游原版  B=我们的补丁版  C=新上游原版 → D=C+补丁
-python3 tools/merge3.py <A> <B> <C> <D>
+python3 tools/merge3.py <A> <B> <C> <D> <文件名>
+# ⚠️ 第 5 个参数 <文件名> 必填！merge3.py:117 取 sys.argv[1:6]，只给 4 个会 IndexError
 ```
 
 单行压缩 JS 的伪行 diff + 上下文锚点合并；**合并后必须逐项核对每个补丁标记出现次数**
@@ -41,8 +64,8 @@ python3 tools/merge3.py <A> <B> <C> <D>
 ## ⭐ verify_patches.py — 补丁锚点自检（2026-11-05 新增 · **改 asar 前后必跑**）
 
 ```bash
-python3 tools/verify_patches.py                        # 校验当前构建源（55 项）
-python3 tools/verify_patches.py --expect-md5 d2857d34   # 顺便核对基线（当前）
+python3 tools/verify_patches.py                        # 校验当前构建源（63 项）
+python3 tools/verify_patches.py --expect-md5 5e5c635d   # 顺便核对基线（当前）
 python3 tools/verify_patches.py --quiet                # 只打失败项（适合脚本/SOP）
 python3 tools/verify_patches.py --base <上游原始 asar>   # 额外断言「只有 7 个文件不同」
 ```
@@ -63,7 +86,7 @@ python3 tools/verify_patches.py --base <上游原始 asar>   # 额外断言「�
 **用途**：把 `app.asar` 内某个文件替换为新内容（就地替换，先自动备份+全流程校验）。
 
 **为什么自建**：本机 npm 安装受限（symlink EACCES），asar 格式简单且已实测验证：
-- 格式：`[u32×4 pickle 头][JSON header][数据区]`，数据区**无对齐、无间隙**（7811 文件全连续）；
+- 格式：`[u32×4 pickle 头][JSON header][数据区]`，数据区**无对齐、无间隙**（7839 文件全连续）；
 - `integrity` = 整文件 SHA256 + 每 4MB 分块 SHA256（实测吻合）；
 - 无 unpacked 节点（app.asar.unpacked/ 为历史残留）。
 
@@ -81,8 +104,8 @@ python3 /storage/Users/currentUser/Documents/codes/bilibili_hmos/tools/patch_asa
 
 ## 媒体桥（bili-preload.js）修改流程 ⭐
 
-`app/main/assets/bili-preload.js` = **固定头部（当前 61,267B） + `media-bridge-snippet.js`（当前 108,952B）拼接**，
-合计 **170,219B**（2026-11-28 复核，基线 `d2857d34` 时的实测值；上一版 106,387+61,267=167,654B）。
+`app/main/assets/bili-preload.js` = **固定头部（61,267B） + `media-bridge-snippet.js`（当前 118,859B）拼接**，
+合计 **180,126B**（2026-12-06 实测，基线 `5e5c635d`；历史值 106,387+61,267=167,654B、108,952+61,267=170,219B 均已过期）。
 **头部与片段长度都随补丁变化，不要背死数字，
 以 `verify_patches.py` 的「构建链」四条断言为准**。
 
@@ -113,7 +136,7 @@ python3 /storage/Users/currentUser/Documents/codes/bilibili_hmos/tools/patch_asa
 # 5) 同步磁盘副本（保持 asar/磁盘一致）
 cp /tmp/new_preload.js app/main/assets/bili-preload.js
 
-# 6) 记得记录新 asar md5（项目记忆 MEMORY.md 基线）
+# 6) 记得记录新 asar md5（写进 docs/STATUS.md §一 + docs/LOGBOOK.md）
 md5sum app.asar
 ```
 
@@ -172,7 +195,7 @@ preload 跑在 contextIsolation 的隔离世界，改 `HTMLVideoElement.prototyp
 | 3db1285c | **历史（2026-11-06 16:15 / 77,760,753B）— 收尾**：（2026-11-06 16:15 / 77,760,753B）— 收尾**：`ddc61b3b`（性能线 `sysfp-fork-err` + `metric-null-guard`）+ ① 给 `metric-null-guard` 补标记与断言（**无行为改动**）；② 撤回试加的 `applog-spawn-guard`（实测系统有 `/bin/tail`，无证据不留）。`verify_patches --expect-md5 3db1285c` → **39/39**。备份 `app.asar.bak-ddc61b3b` |
 | 2b4bc6d0 | **历史（2026-11-06 16:58 / 77,760,788B）— 回退 player-nav**：`3db1285c` 构建后播放窗**全白**（导航后页面只有空壳 `total=51/video=0`，URL 参数对 1.20 播放页无效）→ 撤掉 `fix(player-nav v1)`，换成 `fix(player-emit-diag)`（记录 ready / 当时 URL / params，供下次白屏定位）。`verify_patches --expect-md5 2b4bc6d0` → **39/39**。备份 `app.asar.bak-3db1285c` |
 | 824c77cd | **历史（2026-11-06 17:15 / 77,764,830B）— 播放器白屏取证**：`2b4bc6d0` + ① `fix(player-info-guard v1)`（`handleGetPlayerInfo` 全包 try/catch + `player-info: exists=/hashValid=` 日志——播放页引导第一步就 sync 取它，抛了就整页白）；② `fix(diag-net v1)`（`webRequest` 只记非 2xx/加载失败，去重上限 60 条，正常请求零日志）；③ `fix(blank-diag v1)`（preload 从 DOM `error`/`unhandledrejection` 捞页面错误 + 4s/10s `psnap` 快照）。preload 142,280B（header 59,170 + snippet 83,110）。`verify_patches --expect-md5 824c77cd` → **42/42**。备份 `app.asar.bak-2b4bc6d0` |
-| ⚠️ 中间省略 | `824c77cd` 之后又走了 `ec26c436`（固定内置 core.js 治白屏）→ `676f5efc` → `41e3d9bb` → `77811580`（开屏抢前台）→ `b59e9b7d` → `90dc80a3`（quickbar 不复活 + head-mini-gap v4）→ `ea045f19`（`fix(mini-gap v1)` 小窗两键 96→90vp）。逐版说明见 `.workbuddy/memory/MEMORY.md` §五 |
+| ⚠️ 中间省略 | `824c77cd` 之后又走了 `ec26c436`（固定内置 core.js 治白屏）→ `676f5efc` → `41e3d9bb` → `77811580`（开屏抢前台）→ `b59e9b7d` → `90dc80a3`（quickbar 不复活 + head-mini-gap v4）→ `ea045f19`（`fix(mini-gap v1)` 小窗两键 96→90vp）。逐版说明见 `docs/LOGBOOK.md` 与 `tools/README.md` 下方的 md5 速查表 |
 | e125e0b4 | **历史（2026-11-08 14:48 / 77,771,857B）— 播放器灰白加载罩屏蔽**：`ea045f19` + `fix(video-loading-hide v1)`（`media-bridge-snippet.js`：注入 `.app_video--loading{display:none!important}`。切上/下P、起播时那整片灰白是 **B 站前端组件**（`render/assets/index.78c1c5b5.css`），非移植层；灰的来源是 `html.bili_light .app_video--loading:not(.dark-loading) .app_video--loading-bg{background-color:#ffffffb3}` 叠在 `#000` 上。只隐藏视觉层，不动 Vue `v-show` 状态机与播放逻辑；开关 `VIDEO_LOADING_HIDE` 可一键回退）。preload 149,867B（header 61,267 + snippet 88,600）。`verify_patches --expect-md5 e125e0b4` → **46/46**。备份 `app.asar.bak-ea045f19` / `media-bridge-snippet.js.bak-ea045f19` |
 | a9467c68 | **历史（2026-11-09 15:0x / 77,776,949B）— 应用分身适配**：`e125e0b4` + `feat(appclone)`（**纯 preload + ArkTS**，`main/app.js` 未动）：① `AppScope/app.json5` 加 `multiAppMode{appClone, maxCount:5}`（appClone 官方上限 5，创建入口在系统「设置 → 系统 → 应用分身」）；② `MediaSessionAdapter.ets` 端口按分身分段 `23333 + appIndex*10`（`ApplicationInfo.appIndex`，API 12），监听成功后把**实际端口**落盘 `filesDir/bridge_port.txt`；③ `media-bridge-snippet.js` 端口发现四级兜底 S1 `BILI_BRIDGE_PORT` 环境变量 → S2 读沙箱 `bridge_port.txt` → S3 `/proc/{cmdline,cgroup,maps}` 反推 `appcloneN` → S4 默认 23333；④ 加 `probe=bridgeport` / `probe=paths`（上报 userData/temp/HOME，用于验证 libelectron 是否按分身隔离数据）。⚠️ **为什么必须分段**：127.0.0.1 全机共享，两个分身都用 23333 会让 preload 打到**另一个分身**的 server（播控串台/碰一碰传错窗口）。preload 154,959B（header 61,267 + snippet 93,692）。`verify_patches --expect-md5 a9467c68` → **46/46**。备份 `app.asar.bak-e125e0b4` / `bak-e5c1216a` / `appclone-20261109/*` |
 | 005f9656 | **历史（2026-11-11 12:21 / 77,784,867B）— `feat(adblock v2)` 首页广告卡片屏蔽**：`a9467c68` + 判据只认 `.picture-ad-card`、隐藏母容器 `.app_home--video-item`（连 `mb_x40` 一起消失，后面自动补位）；绝不能用 `stats--adicon`/`info--ad` 当"藏哪层"的依据（v1/v1.1 因此误杀视频卡）。preload **162,877B**（header 61,267 + snippet 101,610）。`verify_patches --expect-md5 005f9656` → **46/46**；HAP（11-11 12:23）内 asar 与之一致。备份：`bak-4318d71f`/`bak-952e8870`/`bak-43bff986`/`bak-a9467c68`。细节 → `topics/adblock-2026-11-10.md`；**完整交接 → `HANDOFF-DSH-2026-11-27.md`** |
@@ -180,7 +203,12 @@ preload 跑在 contextIsolation 的隔离世界，改 `HTMLVideoElement.prototyp
 | 4c35829f | **中间态（2026-11-27 16:29 / 77,790,230B，被 8c61fd69 取代）— B4 加 IPC 保险（第一轮定稿）**：`017862c9` + ① `index.js` 注册同步 IPC `bili/bridgePortInfo`（preload 直接问主进程要端口，读文件发生在调用当下，不依赖 renderer 继承 `process.env`）② `media-bridge-snippet.js` 的 S2 先走该 IPC（`src=ipc`），拿不到再退回 env 路径 / userData / temp。preload **164,386B**（header 61,267 + snippet 103,119）。`verify_patches --expect-md5 4c35829f` → **49/49**；HAP（11-27 16:29 / 314,986,711B）内 asar 与之一致。中间回滚点：`bak-005f9656`（改前）/ `bak-df2b75a5`（仅 index.js）/ `bak-e7bc5f19`（index.js+app.js）/ `bak-017862c9`（首版 index.js）/ `bak-77f6979f`（首版 preload）。验证清单 → 根目录 `REPORT-BUGFIX-2026-11-27.md` |
 | 8c61fd69 | **历史（2026-11-27 17:38 / 77,790,779B）— 第二轮：冷启动白色小窗**：`4c35829f` + ① `main/app.js` `fix(mini-stale v1)`：冷启动预创建播放窗不沿用遗留 mini 模式（并清持久化值）② ArkTS `AppWindowAdapter` `fix(win-show-early v4)`：主窗 `splashReady` 前一律 `STARTUP_HIDE`，0 尺寸窗口不早显 ③ `tools/gather-logs.sh` v2（`--level D` + 全量 hilog）④ ArkTS `fix(share-thumb-cleanup v1)`：`share_*.jpg` 保留最新 20 张（日志实见 555 张 / 52.4MB）。preload 未动（164,386B）。`verify_patches --expect-md5 8c61fd69` → **50/50**；HAP（11-27 19:48 / 314,996,145B）内 asar 与之一致。备份：`bak-4c35829f`（改前）/`AppWindowAdapter.ets.bak-20261127b` / `ShareMetaService.ets.bak-20261127c`。走查清单 → `REPORT-BUGFIX2-2026-11-27.md` |
 | 652ad7c7 | **历史（2026-11-27 20:07 / 77,792,892B）— 追平上游 v1.20.0-3**：基线由 `8c61fd69` 换成上游 **v1.20.0-3** 原包（`.workbuddy/tmp/asar_1203/app/app.asar`，md5 `e9681e7b`，77,645,245B）；**7839 个文件里只有 `index.js` 变了（+2632B）**，其余 6 个补丁文件上游字节未动，直接沿用。上游两处运行时改动：① `global.APP_HASH_CODE = crypto.randomBytes(16).toString("hex")`（`5dbaed5d`，治播放器 `token=undefined` 白屏根因）② `BrowserWindow.contentView.on("bounds-changed")` → 单窗模式下重排 `layoutShownSurface/layoutPlayerFloat`（`83d8012a`）。**按「上游优先」：撤掉我们 B2 的 APP_HASH_CODE backport（改由上游实现承担）；`fix(player-core-url)` 绕行早已撤除。**迁移用三方合并（伪行 + 上下文定位），**踩到并修复一次静默丢失**：`appclone 端口文件` 补丁与 APP_HASH_CODE 同一 hunk，整体 MISS 后定义丢失而调用仍在（会 `ReferenceError`），已按原文补回。`verify_patches` 的 APP_HASH_CODE 断言改为语义判据（上游实现也算过），仍 **50 项**。`verify_patches --expect-md5 652ad7c7` → **50/50**；与上游原包比对「仅 7 个文件不同」。**HAP（11-27 20:07 / 315,004,336B）为 dsh 本机用 `devecocli build` 自构建**，`verify_hap` 已核一致。回滚点 `tools/backups/app.asar.bak-8c61fd69`。报告 → `REPORT-UPSTREAM-2026-11-27.md` |
-| **3150fb1f** | **⭐ 当前构建源（2026-11-27 22:04 / 77,796,160B）— 播放卡顿专项 `fix(v11-nudge v1)`**：`652ad7c7` + ① **v11 断流哨兵加「seek 轻推」第一级**（`media-bridge-snippet.js`：`frozen≥4000 && buffered覆盖 && rs≤2 && pos≥1` 时 `currentTime += 0.15` 强制解码器重建解码路径，3s 内未推进才走原整页 `location.reload()`；每视频一次、换源重置、防循环上限保留）② **v12 起播阈值 15s→6s、重试间隔 10s→4s**（日志实证一次 `v.play()` 即可恢复，却白等 15s）。背景：`REPORT-STALL-2026-11-27.md`（不是网络慢，是 OHOS 解码器僵死：`DequeueOutput failed`+`wait for key`，元素 paused=false 但 currentTime 冻结 11s、rs=1、**buffered 覆盖**→数据在缓冲里，"下载几 k"是 MSE append 被堵后播放器不再请求分片的结果）。preload **167,654B**（header 61,267 + snippet 106,387）。`verify_patches --expect-md5 3150fb1f` → **52/52**（新增 2 条断言：轻推标记 + v12 阈值）；HAP（22:04 / 315,012,529B；**23:20 由 bug 对话复建 315,020,844B，含 ArkTS 复核补丁**）内 asar 与之一致（本机自构建）。回滚点 `tools/backups/app.asar.bak-652ad7c7`。复核报告 → `REPORT-REVIEW-2026-11-27.md` |
+| **3150fb1f** | **历史（2026-11-27 22:04 / 77,796,160B）— 播放卡顿专项 `fix(v11-nudge v1)`**：`652ad7c7` + ① **v11 断流哨兵加「seek 轻推」第一级**（`media-bridge-snippet.js`：`frozen≥4000 && buffered覆盖 && rs≤2 && pos≥1` 时 `currentTime += 0.15` 强制解码器重建解码路径，3s 内未推进才走原整页 `location.reload()`；每视频一次、换源重置、防循环上限保留）② **v12 起播阈值 15s→6s、重试间隔 10s→4s**（日志实证一次 `v.play()` 即可恢复，却白等 15s）。背景：`REPORT-STALL-2026-11-27.md`（不是网络慢，是 OHOS 解码器僵死：`DequeueOutput failed`+`wait for key`，元素 paused=false 但 currentTime 冻结 11s、rs=1、**buffered 覆盖**→数据在缓冲里，"下载几 k"是 MSE append 被堵后播放器不再请求分片的结果）。preload **167,654B**（header 61,267 + snippet 106,387）。`verify_patches --expect-md5 3150fb1f` → **52/52**（新增 2 条断言：轻推标记 + v12 阈值）；HAP（22:04 / 315,012,529B；**23:20 由 bug 对话复建 315,020,844B，含 ArkTS 复核补丁**）内 asar 与之一致（本机自构建）。回滚点 `tools/backups/app.asar.bak-652ad7c7`。复核报告 → `REPORT-REVIEW-2026-11-27.md` |
+| d2857d34 | **历史（2026-11-28 23:04 / 77,799,199B）— `fix(fs-exit v1)`**：preload 监听 `fullscreenchange` 补发 `window/setFullScreen(false)` + `main/app.js` 留痕 + ArkTS `unMaximize` 改「recover→350ms 验→再 recover」+ `setBounds` 还原意图识别。55/55。回滚 `tools/backups/app.asar.bak-3150fb1f`。详见 `share/REPORT-FSEXIT-2026-11-28.md` |
+| f6022c8c | **历史（2026-12-03 17:46 / 77,805,757B）— `fix(warm-show v1)`**：裸播放页（`isWindowNewOpen=true` 且 `video=0`）误显示自愈，preload 单文件。58/58。详见 `REPORT-WARMSHOW-2026-12-03.md` |
+| 020ec196 | **历史（2026-12-05 23:16 / 77,808,195B）— `fix(guard v13)` + `fix(fs-exit v2)`**：暂停恢复自愈（frozen≥4000 && buffered 覆盖 && rs≤2 时 seek 轻推）+ 全屏退出二级复验。61/61。详见 `REPORT-GUARDV13-2026-12-05.md` |
+| 17f4565d | **历史（2026-12-06 00:0x / 77,808,774B）— `fix(fs-exit v3)`**：不依赖不确定的 ArkTS 通道，主进程三级复验补发；实测 8/8 一级成功。62/62。详见 `REPORT-FSEXITV3-2026-12-05.md`。回滚 `bak-17f4565d` |
+| **5e5c635d** | **⭐ 当前构建源（2026-12-06 14:04 / 77,809,685B）— `fix(guard v14)`**：`17f4565d` + 起播卡顿放行（`guardMaxPos<5` 时不再一律 return，改为要求 buffered 覆盖 + rs≤2 + 冻结≥8s 三重条件）。**63/63**；preload 61,267+118,859=**180,126B**；HAP 315,089,943B / 440 条目。详见 `REPORT-VERIFY-2026-12-06.md` |
 
 ## ⭐ verify_hap.py — 校验「HAP 里装的 asar」是不是当前构建源（2026-11-06 新增）
 

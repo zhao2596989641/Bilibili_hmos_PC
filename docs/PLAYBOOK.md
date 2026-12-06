@@ -47,17 +47,24 @@ git status
 
 ## 2.2 Python（DSHM 内嵌 CPython）
 
+**先直跑，失败再变通。** 2026-12-06 实测 `python3 tools/verify_patches.py` **直跑成功**（rc=0，63/63），
+`verify_hap.py` / `read_asar.py` / `asar_grep.py` 也都正常。早前记录的"桥调用失败"是**偶发**
+（内嵌运行时重启/token 失效期间），不是常态。
+
 ```bash
-# ❌ 直接跑会报「python3：桥调用失败（端点不可达或 token 失效）」
+# 先这样跑（大多数时候没问题）
 python3 tools/verify_patches.py --expect-md5 5e5c635d
 
-# ✅ 变通（内嵌 Python 只放行 $HOME 下脚本，所以用 -c + runpy 绝对路径）
+# 报「python3：桥调用失败（端点不可达或 token 失效）」时，用 runpy 变通：
 cd /storage/Users/currentUser/Documents/codes/bilibili_hmos
 python3 -c "import os,runpy,sys
 os.chdir('/storage/Users/currentUser/Documents/codes/bilibili_hmos')
 sys.argv=['x','--expect-md5','5e5c635d']
 runpy.run_path('tools/verify_patches.py', run_name='__main__')"
 ```
+
+> ⚠️ `sys.argv[0]` 要填个占位（`'x'`），**不要把脚本名塞进 argv[0] 后面的位置**，
+> 那会被 argparse 当成位置参数。
 
 - **Python 是宿主进程内运行、同步阻塞**：脚本跑多久，Web UI 就卡多久。大 asar 扫描不要并发跑。
 - 不支持 stdin 模式（`python3 - < x.py`），必须传脚本路径或用 `-c`。
@@ -125,16 +132,27 @@ bili-preload.js = tools/preload_header.bin (61,267B) + app/main/assets/media-bri
 
 改流程：
 ```bash
-cd codes/bilibili-electron-HarmonyOS/web_engine/src/main/resources/resfile/resources
+export PROJ=/storage/Users/currentUser/Documents/codes/bilibili_hmos
+cd $PROJ/codes/bilibili-electron-HarmonyOS/web_engine/src/main/resources/resfile/resources
+
 vim app/main/assets/media-bridge-snippet.js
 unset NODE_OPTIONS; node --check app/main/assets/media-bridge-snippet.js
-python3 -c "h=open('../../../../../../tools/preload_header.bin','rb').read(); s=open('app/main/assets/media-bridge-snippet.js','rb').read(); open('/tmp/p.js','wb').write(h+s)"
+
+# 拼装：用绝对路径，别数 ../ 层数（从 resources/ 到 tools/ 要 8 层，数错就是 FileNotFound）
+python3 -c "
+h=open('$PROJ/tools/preload_header.bin','rb').read()
+s=open('app/main/assets/media-bridge-snippet.js','rb').read()
+open('/tmp/p.js','wb').write(h+s)
+print('preload =', len(h), '+', len(s), '=', len(h)+len(s), 'B')"
 node --check /tmp/p.js
-python3 ... patch_asar.py app.asar main/assets/bili-preload.js /tmp/p.js --dry-run
-python3 ... patch_asar.py app.asar main/assets/bili-preload.js /tmp/p.js
+
+python3 $PROJ/tools/patch_asar.py app.asar main/assets/bili-preload.js /tmp/p.js --dry-run
+python3 $PROJ/tools/patch_asar.py app.asar main/assets/bili-preload.js /tmp/p.js
 cp /tmp/p.js app/main/assets/bili-preload.js        # 同步磁盘副本
-python3 ... verify_patches.py                        # 必须仍全绿
-mv app.asar.bak-* ../../../tools/backups/            # ⚠️ 别忘！否则打进 HAP
+python3 $PROJ/tools/verify_patches.py                # 必须仍全绿（当前 63/63）
+
+# ⚠️ 别忘！patch_asar 的自动备份落在构建源目录，不清走会打进 HAP（曾多带 155MB×2）
+mv app.asar.bak-* $PROJ/tools/backups/ 2>/dev/null || true
 ```
 
 - **改哪段必须回源哪段**，否则下次重建会冲掉（10-17 踩过一次）。
@@ -146,7 +164,7 @@ mv app.asar.bak-* ../../../tools/backups/            # ⚠️ 别忘！否则打
 1. 改前后都跑 `verify_patches.py`，绿了才动、绿了才收工。
 2. `patch_asar.py` 会整包重写全部 offset + integrity（**未改文件只随机抽 3 个校验**），
    所以改完必须自己再跑一次全量 `verify_patches`。
-3. 备份链在 `tools/backups/app.asar.bak-<md5前8>`（已 6.5GB / 147 文件），**不要擅自删**。
+3. 备份链在 `tools/backups/app.asar.bak-<md5前8>`（2026-12-06 实测 **6.9GB / 181 文件，其中 asar 整包 99 份**），**不要擅自删**——这是唯一回滚手段。
 
 ---
 
@@ -178,7 +196,7 @@ timeout 180 grep 'DequeueOutput' hilog-full.txt | awk '{print $2}' | cut -c1-5 |
 | 陷阱 | 说明 |
 |---|---|
 | **`status received` 不能用来判断卡顿时长** | 播放中它本来就是 **5 秒节流上报**（实测 5s:674 / 6s:509 = 95%）。量到的"5~6 秒"是上报周期，不是卡顿。真实卡顿只看 `probe=guard`（nudge/fired/giveup）与 `probe=perr/psnap` |
-| **`hilog-app.txt` 看不到渲染子进程（🔴 2026-12-06 新发现）** | 渲染子进程名是 **`os_electron:Native_libadapter1`**，行首 `E A00000/os_electron:Native_libadapter1/chromium:`，**不含 "bilibili" 也不含 "Electron"**，被 `gather-logs.sh:139` 的 grep 全部丢弃。实测：同一份日志，原模式 55,248 行，加上 `os_electron` 后 **547,696 行**。`DequeueOutput failed` 在 app 日志 **0 次**、full 日志 **115 次**。**⇒ 以后排查解码/GPU/卡顿必须同时 grep `hilog-full.txt`** |
+| **`hilog-app.txt` 看不到渲染子进程（🔴 2026-12-06 新发现）** | 渲染子进程名是 **`os_electron:Native_libadapter1`**，行首 `E A00000/os_electron:Native_libadapter1/chromium:`，**不含 "bilibili" 也不含 "Electron"**，被 `gather-logs.sh:139` 的 grep 全部丢弃。实测：同一份日志，原模式 55,248 行，加上 `os_electron` 后 **547,696 行**。`DequeueOutput failed` 在 app 日志 **0 次**、full 日志 **101 次**。**⇒ 以后排查解码/GPU/卡顿必须同时 grep `hilog-full.txt`** |
 | **探针 0 次 ≠ 没执行** | 可能被开关关掉了（`METHOD_LOG_ENABLED=false` / `PERF_DIAG=false` / `PERF_SAMPLE_ENABLED=false` / `DL_PROBE=false`），也可能**这个探针名根本不存在**（见下） |
 
 ### 🔴 合法探针名清单（**只有这 27 个，2026-12-06 核对源码**）
@@ -209,6 +227,18 @@ send  splash  theme  unload  warmshow  winop
 
 # 五、ArkTS 侧
 
+## 5.0 硬性约束（不可违反，来自实测）
+
+| 项 | 约束 |
+|---|---|
+| **版本号** | 🔴 **只有主人能下令改**。`versionName=1.20.0.2101` / `versionCode=102002101`，唯一源 `AppScope/app.json5`，name/code 必须同步。规则：前三段跟上游，第四段 `2101`＝大｜中｜小。细则 → [`reference/平板交互适配-2026-10-18.md`](reference/平板交互适配-2026-10-18.md) §四 |
+| **DevEco 版本** | 已升到 **26.0.1** ⇒ `compileSdkVersion` 必须 `26.0.1`（target 仍 `26.0.0`），否则 hvigor 报 `00303313` |
+| **系统三键尺寸** | `DecorButtonStyle`：28vp / 间距 12vp / 右距 20vp；`getTitleButtonRect()` = **140vp** = 3×32 + 2×12 + 20。**CSS 让位以 140 为准** |
+| **播控封面** | `mediaImage` **只认本地 uri** → 必须转成 PixelMap |
+| **libelectron.so** | 155.8MB C++ 黑盒，**不可改**。瓶颈在它（如零拷贝缺失）就记"需上游配合" |
+
+## 5.1 API 与陷阱
+
 - **API 用法一律以 API 26 官方文档 / 本地 d.ts 为准**，禁止凭记忆写：
   `/storage/Users/currentUser/.harmonybrew/Cellar/ohos-sdk/26.0.0.18_2/ets/api/*.d.ts`
 - 已知 SDK 陷阱：
@@ -217,9 +247,21 @@ send  splash  theme  unload  warmshow  winop
   - 避免 `arr.sort(回调)` / `TypedArray.slice` / `Map.forEach`（改手写循环）；
   - 不要依赖 socket `clientId` 唯一性（自己自增编号）。
 - 改完至少做：`tsc` 增量检查（预存 TS2307/TS2552 是噪音，看 **TS1xxx** 与新增错误）+ 剥注释后括号平衡。
-- 关键模块：`WebAbility.ets`（n8/13/17/18/21/25 防护、close-scope）、
-  `AppWindowAdapter.ets`（boot-smooth 几何锁、live-center、fs-exit、pad-crash）、
-  `MediaSessionAdapter.ets`（媒体桥服务端、端口、长轮询）、`ShareMetaService.ets`（碰一碰）。
+
+## 5.2 关键模块
+
+| 文件 | 行数 | 负责 |
+|---|---|---|
+| `WebAbility.ets` | 1097 | n8/13/17/18/21/25 防护、`fix(s1)` 轮询上限、n26/n27 尺寸节流、close-scope |
+| `AppWindowAdapter.ets` | 1383 | `fix(boot-smooth)` 15s 几何锁、`fix(live-center v3/v3.1)` 死区+限次、`fix(center-up v4)`、`fix(pad-crash-*)`、`fix(fs-exit)` 系列、`dropWindowCaches` |
+| `MediaSessionAdapter.ets` | 1930 | 媒体桥服务端、端口分段、长轮询、hidebug/PERF_SAMPLE、DL_PROBE |
+| `ShareMetaService.ets` | 1502 | 碰一碰元数据/缩略图（**在 utils/ 不是 adapter/**） |
+| `SystemFloatingWindowAdapter.ets` | 389 | n27 浮动窗节流 |
+| `ContinuationShareAdapter.ets` | — | 应用接续 / 分享投递 |
+| `electron/pages/Index.ets` | 356 | splash 层、400ms 交接定时器 |
+| `QuickBarProgress.ets` / `QuickBarTasks.ets` | — | Dock 进度条 / 快捷任务 |
+
+**规模**：`.ets` 共 **145 个**（`web_engine` 117 / `electron` 16 / 其它 12）。
 
 ---
 

@@ -1,9 +1,9 @@
 # STATUS · 当前状态（唯一真相源）
 
 > **本文件是"现在到底是什么状态"的唯一权威。** 其他任何文件（包括 `share/README.md`、
-> `.workbuddy/memory/MEMORY.md`、根目录 README）与本文冲突时，**以本文为准**。
+> `docs/reference/`、根目录 README）与本文冲突时，**以本文为准**。
 > 修改规则：动过 asar 或构建过 HAP 的人，**动手前 + 收工后各改一次**。
-> 最后更新：**2026-12-06 14:20**（上游跟进对话 · 只读核对，未改代码）
+> 最后更新：**2026-12-06 15:25**（上游跟进对话 · docs 大扫除 + 修 gather-logs，未改 asar）
 
 ---
 
@@ -37,7 +37,7 @@ d2857d34 (11-28 23:04, 55/55)  fix(fs-exit v1)
 
 | 线 | 当前动作 | 目标文件 | 状态 |
 |---|---|---|---|
-| **上游跟进**（本对话） | 建 docs 体系；分析 12-06 导出日志；v1.21.0-1 只读预演待启动 | `docs/**`（不动 asar） | 🟡 进行中 |
+| **上游跟进**（本对话） | docs 大扫除 + 废弃 WorkBuddy 记忆机制 + 修 `gather-logs.sh` | `docs/**`、`tools/gather-logs.sh`（**不动 asar**） | 🟡 进行中 |
 | **bug 修复** | `fix(guard v14)` 已构建待装机验收 | `media-bridge-snippet.js`、`main/app.js` | 🟢 已交付待验 |
 | **性能优化** | 无活动（测量工具 `PERF_SAMPLE_ENABLED=false` / `PERF_DIAG=false`） | — | ⏸ 暂停 |
 
@@ -82,21 +82,23 @@ d2857d34 (11-28 23:04, 55/55)  fix(fs-exit v1)
 
 | 项 | 影响 | 现状 |
 |---|---|---|
-| 上游已发 **v1.21.0-1**，我们停在 v1.20.0-3 | 前端大版本差一代（1.21.0.5258 vs 1.20.0.5175），7 个补丁锚点面临重落 | 🟡 已立项，见 [UPSTREAM.md](UPSTREAM.md) |
-| 🔴 **`hilog-app.txt` 漏掉渲染子进程日志** | 解码器僵死（`DequeueOutput failed`）在 app 日志里 **0 次可见**，full 日志 115 次。**过去所有基于 app 日志的卡顿结论都可能失真** | 🔴 已记录 O-01，待与 bug 线商议修 `gather-logs.sh` |
+| 上游已发 **v1.21.0-1**，我们停在 v1.20.0-3 | 前端大版本差一代（1.21.0.5258 vs 1.20.0.5175），7 个补丁锚点面临重落 | 🟡 已立项，见 [UPSTREAM.md](UPSTREAM.md)（主人 12-06 定：**先不跟进**） |
+| 🔴 **`hilog-app.txt` 漏掉渲染子进程日志** | 解码器僵死（`DequeueOutput failed`）在 app 日志里 **0 次可见**，full 日志 101 次。**过去所有基于 app 日志的卡顿结论都可能失真** | ✅ **已修**（`fix(gather-logs v4)`，新增 `hilog-render.txt` / `hilog-render-err.txt` + 僵死报警），待实机验证 |
 | 🔴 **报告口径污染：多个"探针"根本不存在** | `stall`/`v11`/`v12`/`share`/`pad-pause`/`boot-stale`/`renderlimit` 都不是 probe event，把它们的 0 次当失效证据会得出错误结论 | 🔴 已记录 O-02，合法探针清单见 [PLAYBOOK](PLAYBOOK.md) §4.2 |
 | `hdc` 在沙箱内不可用 | 装机、抓日志全靠主人手动 | 长期 |
 | 日志抓取会中途断线 | 11-28 那次"看着长其实早断" | ⚠️ 每次抓完必须 `wc -l` + 核对尾部时间戳 |
 | 仓库无远程备份以外的手段 | ArkTS 两月改动只存在于工作区 | 🔴 禁止 `reset --hard` / `clean -fd` |
 | `main.log` / `renderer.log` 读不到 | Electron 侧日志长期缺失 | `gather-logs.sh` 的 `-b` 分支对 `files/logs/` 无权限 |
-| 项 | 影响 | 现状 |
-|---|---|---|
-| **5 个 commit 待推 GitHub** | ✅ **已解决**（12-06 补推，两端 HEAD 均为 `e35ec93`） | 🟢 |
+| ~~5 个 commit 待推 GitHub~~ | ✅ **已解决**（2026-12-06 补推，两端 HEAD 一致） | 🟢 |
 
 ---
 
 ## 六、下一轮建议（不构成承诺，需主人拍板）
 
-1. **v1.21.0-1 只读预演**（本对话）：下载 → 解包 → `verify_patches --asar` → 锚点存活率表，**不换包**。
+1. ~~**v1.21.0-1 只读预演**~~ → **主人 2026-12-06 定：先不跟进**。等现有待验项清完再说。
 2. **guard v14 装机验收**（主人 + bug 线）：现有 HAP 直接装，只需"点开视频卡住"时能出 `nudge=1`。
-3. **docs 体系落地后的第一件事**：把所有"待验"项按 `TASKS.md` 逐个认领，避免长期悬空。
+3. **验证 `gather-logs.sh` v4**：下次抓日志确认 `hilog-render.txt` / `hilog-render-err.txt` 有产出、
+   且出现解码器僵死时会打印报警行。
+4. **清空待验队列**：`TASKS.md` §一 / §二 里 5 个长期悬案（「上一个」、分身隔离、renderLimit、
+   托盘 pixelmap、main.log）逐个认领，别继续悬着。
+5. **与 bug 线过一遍日志观察 O-02~O-09**（`TASKS.md` §三），确认哪些要立项、哪些是误报。

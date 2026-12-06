@@ -32,8 +32,9 @@ B 站官方 Windows 客户端前端
 | **v1.20.0-3** | **2026-11-20** | **1.20.0.5175** | ✅ **当前基线**（11-27 迁移） | — |
 | **v1.21.0-1** | **2026-11-27** | **1.21.0.5258** | ❌ **未跟（最新）** | 前端大版本升级 |
 
-> ⚠️ **截至 2026-12-06，v1.21.0-1 已发布 9 天，现有全部项目文档（HANDOFF / upstream-handoff /
-> share/README）都还停在 v1.20.0-3，没有任何一处提到 v1.21**。本文件是第一个记录。
+> ⚠️ **2026-12-06 发现：v1.21.0-1 已发布 9 天，而当时全部项目文档（HANDOFF / upstream-handoff /
+> share/README）都停在 v1.20.0-3，没有任何一处提到 v1.21。** 本文件是第一个记录。
+> （README.md / STATUS.md 现已同步提及。）
 
 ### v1.21.0-1 具体信息（2026-12-06 现场查证）
 
@@ -144,7 +145,7 @@ python3 tools/merge3.py <A> <B> <C> <D> <文件名>
 ```bash
 # node --check 所有改过的 JS（先 unset NODE_OPTIONS）
 unset NODE_OPTIONS
-/data/storage/el1/bundle/libs/arm64/node/bin/node --check <file>   # ⚠️ 旧路径已不存在，见 PLAYBOOK
+~/.harmonybrew/bin/node --check <file>   # v26.12.0（旧路径 el1/bundle/.../node 已不存在）
 python3 -c "... verify_patches.py --expect-md5 <新md5>"            # 必须全绿
 python3 -c "... verify_patches.py --asar <当前构建源> --base <旧原包>"  # 仍只 7 文件不同
 # 同步磁盘 app/ 副本

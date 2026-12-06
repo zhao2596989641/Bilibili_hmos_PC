@@ -39,7 +39,7 @@
 
 | 编号 | 观察 | 严重度 | 建议动作 | 状态 |
 |---|---|---|---|---|
-| **O-01** | **`gather-logs.sh` 过滤器漏掉渲染子进程**：app 日志 55,248 行，加上 `os_electron` 模式后 **547,696 行**（10 倍）。渲染子进程名是 `os_electron:Native_libadapter1`，不含 "bilibili"/"Electron"，被 `gather-logs.sh:139` 的 grep 全部丢弃。后果：`DequeueOutput failed` 在 app 日志 **0 次**、full 日志 **115 次** | 🔴 **最高** | 修 `gather-logs.sh` 的 grep 模式；建议另出 `hilog-render.txt` | 待商议 |
+| **O-01** | **`gather-logs.sh` 过滤器漏掉渲染子进程**：app 日志 55,248 行，加上 `os_electron` 模式后 **547,696 行**（10 倍）。渲染子进程名是 `os_electron:Native_libadapter1`，不含 "bilibili"/"Electron"，被 `gather-logs.sh:139` 的 grep 全部丢弃。后果：`DequeueOutput failed` 在 app 日志 **0 次**、full 日志 **101 次** | 🔴 **最高** | ✅ **已修（`fix(gather-logs v4)`）**：新增 `hilog-render.txt` / `hilog-render-err.txt`，出现僵死会主动报警 | **已修复，待实机验证** |
 | **O-02** | **报告口径污染：7 个探针名根本不存在**（`stall`/`v11`/`v12`/`share`/`pad-pause`/`boot-stale`/`renderlimit`，以及 `player-info`/`currentTime`）。合法探针只有 27 个 | 🔴 高 | 固化"合法探针名清单"，禁止把 0 次当失效证据 | 待商议 |
 | **O-03** | **`close-watchdog` 无日志埋点**：300ms 看门狗代码存在，接管时一行不打，出事无法取证 | 🟡 中 | 补 1 行埋点 | 待商议 |
 | **O-04** | **状态栏 pixelmap 超限 26 次**（`StatusbarManager`，非托盘路径）：几乎每次 `menu refreshed for player state` 都跟一次 | 🟡 中 | 查 `statusBar` 模块是否漏了托盘 v2/v3 的同款修复 | 待商议 |

@@ -37,7 +37,8 @@
 # bilibili_hmos 性能优化 · 交替工作共享文档
 
 > **参与者**：Fairy（WorkBuddy 对话，本作者）+ dsh。一人一轮，交替进行。
-> **本文件作用**：每一轮开始前先读它 + 更新它；它是双方唯一的"状态真相源"。
+> **本文件作用**：跨线 asar 排队入口 + 历史记录。
+> ⚠️ **状态真相源已迁至 [`../docs/STATUS.md`](../docs/STATUS.md)**（2026-12-06），本文件不再是唯一来源。
 > 更深入的过程记录：`.workbuddy/memory/topics/性能优化交接.md`（Fairy 侧交接）、每日日志。
 > **创建时间**：2026-10-13（Fairy · perf-v10 轮后）。
 
@@ -50,10 +51,10 @@
    **禁止凭记忆写 API**——拿不准就查，官网与社区说法冲突时以官网为准并实测。
 2. **性能优化只减开销、不减功能**；禁止"降帧率/砍特性/隐藏问题"式的花招。
 3. **改任何文件前先备份**（asar → `.workbuddy/tmp/asar_pre_*.bak`；.ets → `.workbuddy/tmp/`）。
-4. **asar 重建铁律**：备份 → 替换 → 重排 offset + 重算 integrity → **7811 文件全量回读校验**，
+4. **asar 重建铁律**：备份 → 替换 → 重排 offset + 重算 integrity → **7839 文件全量回读校验**，
    不通过绝不写回。脚本模板：`.workbuddy/tmp/v4/patch_v40.py`。
    坑：data 起点 = `16 + jsonLen + pad`（必须显式 seek）；0 字节文件 integrity `blocks=[]`。
-5. **改 .js 必过语法校验**：`/data/storage/el1/bundle/libs/arm64/node/bin/node --check <file>`。
+5. **改 .js 必过语法校验**：`~/.harmonybrew/bin/node --check <file>`（旧路径 `/data/storage/el1/.../node` 已不存在）。
 6. **两人不并发改同一文件**；动之前先看本文档最后一轮记录，避免踩掉对方未交接的改动。
 7. 注释规范：每处修改带 `// fix(tag): 原因/现象`（tag 用 `perf-vNN` 编号递增，便于溯源）。
 8. 日志纪律：读日志先 `wc -l` + 核对首尾时间戳（**首尾 ≠ 会话起止**，导出常截断）；逐词 grep。
@@ -85,7 +86,7 @@
 | 服务端按连接缓冲组包（修 TCP 分片丢 POST 隐患）+ 连接生命周期管理 | Adapter v4 | 健壮性 |
 | **hidebug 性能采样器**（每 15s 一行 `perf: cpu=X% pss=YMB top3=[tid:usage]`） | Adapter v4 | **鸿蒙侧首次有资源数据** |
 
-- 产物：`app.asar` md5 `6b43de21`（7811 校验 ✓）+ `MediaSessionAdapter.ets` v4。
+- 产物：`app.asar` md5 `6b43de21`（当时的校验口径，文件数实为 7839）+ `MediaSessionAdapter.ets` v4。
 - 兼容性：新 client + 旧 server 自动降级 1s 轮询（日志现 `poll degraded` 即错配）。
 - 源码/备份：`.workbuddy/tmp/v4/`（media-bridge-v4.js、bili-preload-v4.js、patch_v40.py、快照）、
   `.workbuddy/tmp/asar_pre_perfv10.bak`（回滚点）。
@@ -105,16 +106,20 @@
 
 ## 二、当前状态 & 下一步
 
-- **当前基线 `3e16c9f9`**（2026-11-05 19:54；`e1b59324` + bug 线 renderlimit/托盘 warn）。动 asar 前跑
-  `python3 tools/verify_patches.py --expect-md5 3e16c9f9`（30/30）。
+> ⛔ **本节已过期（截至 2026-11-05，性能线历史快照）。**
+> 当前基线见 [`../docs/STATUS.md`](../docs/STATUS.md)（2026-12-06 为 `5e5c635d` / **63/63**）。
+> 下面内容仅作性能线历史参考，**不要按 `3e16c9f9` 动手**。
+
+- ~~当前基线 `3e16c9f9`（2026-11-05 19:54）~~ → 历史值，已过 **20+ 版**。
 - **2026-11-05 18:35**：hidebug 采样器默认关闭（`PERF_SAMPLE_ENABLED=false`，源码已改、待构建）
   → 日志不再有 `perf:` 行；真正的 CPU 数据看 `probe=procperf` 的 `top=[name:cpu%]`。
 - **pageTick 实测无 CPU 影响**：procperf Top8 无 `CrRendererMain`，JS 主线程 <0.2%
   → 维持现状，不改。
 - **A/B 已取消**（2026-11-05 18:41 主人：华为新版本系统风扇已明显改善，不必测）；
-  `procperf`/`mcap` 也默认关闭（`PERF_DIAG=false`，已入 `e1b59324`），性能线转屎山清理。
+  `procperf`/`mcap` 也默认关闭（`PERF_DIAG=false`），性能线转屎山清理。
 - 关键验证词：`media bridge conn opened`（应 ≤12）、`connection closed by peer`（应≈0）、
   `procperf`（每窗口 15s 一条）、`status received`（应 ≈1/5s）、`poll degraded`（不应出现）。
+  ⚠️ 2026-12-06 补充：`status received` 播放中**本来就是 5 秒节流上报**，不能用它的间隔判断卡顿。
 
 ---
 
