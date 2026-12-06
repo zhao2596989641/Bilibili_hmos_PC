@@ -1844,7 +1844,21 @@ var U=d;(function(e,f){var R=d,g=e();while(!![]){try{var h=parseInt(R(0x256,'\x7
         guardResumeAt = now;
         return;
       }
-      if (guardMaxPos < 5) { return; }
+      // fix(guard v14, 2026-12-06): 起播场景（pos<5）也要能救。
+      // 原判据 guardMaxPos<5 直接 return，等于"从 0 秒起播就卡住"一律放过——
+      // 而这正是「点开新视频/稍后再看卡在 0.x 秒转圈」的形态。
+      // 12-06 日志实证：36 次暂停→恢复里有 12 次 pos<5（33%）全被这道门挡死。
+      // 新判据：起播场景（guardMaxPos<5）放行，但用更严格的防误伤组合：
+      //   ① 必须有缓冲覆盖（数据已在本地，排除慢网加载）
+      //   ② readyState 必须 <=2（无可用画面）
+      //   ③ 冻结时长要求更长（起播缓冲本身要时间，给 8s）
+      var gIsStartup = guardMaxPos < 5;
+      if (gIsStartup) {
+        var startFrozen = now - guardMoveAt;
+        if (startFrozen < 8000) { return; }
+        var startCovers = guardBufferedCovers(v, t);
+        if (!startCovers || rs > 2) { return; }
+      }
       var frozenMs = now - guardMoveAt;
       var covers = (frozenMs >= GUARD_NUDGE_MS) ? guardBufferedCovers(v, t) : false;
       // fix(v11-nudge v1, 2026-11-27): 第一级恢复——「数据在缓冲里(覆盖)但时间轴不动」时,

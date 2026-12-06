@@ -32,11 +32,12 @@
 - 🔴 preload 是隔离世界：改页面 JS 对象（`HTMLVideoElement.prototype` 等）无效，只有 DOM 事件跨世界
 - **抓日志必须流式**：`sh tools/gather-logs.sh --start` → 用 → `--stop`；事后 `hilog -x` 只有 ~10 秒（本机缓冲 ~1MB / 117KB/s）
 - hmdfs 三硬边界（chmod/硬链接/flock）；大文件比对禁 `SequenceMatcher`；grep 禁 `\|`（用单关键词或 Python）
+- `status received` 播放中本就 5s 节流，**禁用其间隔判断卡顿**；真卡顿只看 `probe=guard`
 - grep 禁 `\|` 交替（toybox 静默漏报）；事后抓取缓冲仅 ~53s，复现期用 `--start/--stop`
 - **能自己构建**：`node <devecocli>/cli.js build`（2026-11-27 实测成功）；`hdc` 沙箱内不可用 → 装机/抓日志找主人
 
 ## 五、当前 asar 基线
-**`17f4565d`**（12-06 / 62/62）＝`020ec196`+`fix(fs-exit v3)`；HAP 已核。回滚 `bak-020ec196`。
+**`5e5c635d`**（12-06 / 63/63）＝`17f4565d`+`fix(guard v14)`；HAP 已核。回滚 `bak-17f4565d`。
 - DevEco 已升 26.0.1 → `compileSdkVersion` 必须 26.0.1（target 仍 26.0.0），否则 hvigor 00303313。
 - 上游两处运行时改动：`global.APP_HASH_CODE`（治 `token=undefined` 白屏根因）+ `contentView bounds-changed` 单窗布局；`fix(player-core-url)` 已撤 → `REPORT-UPSTREAM-2026-11-27.md`
 - **卡顿专项：不是网络慢，是 OHOS 解码器僵死**（`DequeueOutput failed`+`wait for key`；paused=false 但 currentTime 冻结、rs=1、**buffered 覆盖**）。v11 加 seek 轻推（4s 触发/3s 无效才 reload）+ v12 阈值 15s→6s → `REPORT-STALL-2026-11-27.md`

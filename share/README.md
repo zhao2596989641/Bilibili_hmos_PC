@@ -4,17 +4,17 @@
 
 | 项 | 值 |
 |---|---|
-| **当前 asar 基线** | **`17f4565d`**（77,808,774B / 2026-12-06 00:0x / verify_patches **62/62**）＝ `020ec196` + **`fix(fs-exit v3)` 主进程三级复验补发**（HAP 00:0x / 315,092,677B，`verify_hap` 已核） |
-| **上一版** | `020ec196`（12-05 23:16，61/61，回滚点 `tools/backups/app.asar.bak-020ec196`）→ `f6022c8c`（58/58）→ `d2857d34`（55/55） |
-| **状态** | 🟢 HAP **12-06 00:0x / 315,092,677B / 440 条目 / 无 .bak**，内 asar = `17f4565d`（`verify_hap` ✅）；**待装机验全屏退出** |
-| **本轮改了什么** | **全屏退出二次排查（12-05 23:47 现场）**：页面退了(`page=0`)但 `win=1` 直到 after1200，系统直到 **23:47:20.316（+2.26s）** 才 RECOVER 到 2068×1259。新发现：**ArkTS 侧 `fs-exit-*` 0 条、`Succeeded in setting the system bar` 全量仅 1 条（23:15 那次）** ⇒ `setFullScreen(false)` 没走到 ArkTS 有效路径。修法：主进程侧 `fix(fs-exit v3)` 三级复验 700/1500/2600ms + 补发（第三级换 `unmaximize()` API 路径 + `getNormalBounds` 强制还原）；ArkTS `unMaximize` 入口加无条件 `fs-exit-enter` 日志供下轮定案。另记：`@LogMethod` 的 `METHOD_LOG_ENABLED=false`，**不能**据其日志判断方法是否被调用。详见 `REPORT-FSEXITV3-2026-12-05.md` |
-| **已改完待构建** | 无（12-06 00:0x HAP 已含 fs-exit v3） |
-| **下一轮待办** | ① **装机验全屏**：退出应在 1s 内缩回；日志看 `t+700ms fs=false`（一次成）/ `t+1500ms try=2` / `STILL fullscreen after 2.6s`（三级全败）② **定案关键**：看有没有 `fs-exit-enter` —— 有=进了 unMaximize（问题在 recover 被拒），无=jsbinding 没调到（问题在 id 传递）③ guard v13 的暂停恢复/稍后再看两个场景仍未验 ④ `Drain failed. Illegal state:3` 黑盒 ⑤ warm-show 待复现 |
+| **当前 asar 基线** | **`5e5c635d`**（77,809,685B / 2026-12-06 14:0x / verify_patches **63/63**）＝ `17f4565d` + **`fix(guard v14)` 起播卡顿放行**（HAP 315,089,943B，`verify_hap` 已核） |
+| **上一版** | `17f4565d`（12-06 00:0x，62/62，回滚点 `tools/backups/app.asar.bak-17f4565d`）→ `020ec196`（61/61）→ `f6022c8c`（58/58） |
+| **状态** | 🟢 HAP **12-06 14:0x / 315,089,943B / 440 条目 / 无 .bak**，内 asar = `5e5c635d`（`verify_hap` ✅） |
+| **本轮改了什么** | **补丁生效验收（12-06 日志 55,248 行应用行）**：① `fix(fs-exit v3)` **8/8 全屏退出一级成功**（`t+700ms fs=false`），零降级、零 `STILL` ⇒ 全屏顽疾解决 ② `fs-exit-enter: id=3` ×7 ⇒ 昨晚存疑的「ArkTS 通道」已通，id 正确；之前无日志是 `METHOD_LOG_ENABLED=false` 不是没执行 ③ 验收中发现 **`guardMaxPos<5` 挡死了起播卡顿**（36 次恢复里 12 次 pos<5 全被挡）→ `fix(guard v14)` 放行起播场景（要求 buffered 覆盖+rs≤2+冻结≥8s）。另记重要测量陷阱：`status received` 播放中本就是 5 秒节流上报，**不能用它判断卡顿时长**（详见 `REPORT-VERIFY-2026-12-06.md` §4） |
+| **已改完待构建** | 无（12-06 14:0x HAP 已含 guard v14） |
+| **下一轮待办** | ① 验 `fix(guard v14)`：点开新视频/稍后再看若卡在 0.x 秒，应出 `nudge=1`（此前被 v13 门禁挡死）② 全屏长期稳定性（本次 8/8，样本仍少）③ `Drain failed. Illegal state:3` 黑盒 ④ warm-show 待复现 ⑤ 托盘 pixelmap 超限 |
 | **已确认不可修** | ① libelectron `Adapter` 的 GPU 清理错误 `1901005`（黑盒）② `process.execPath` 指向 `entry/` 模块 ③ 主题 `decor` 轮询、`close-scope` 合并（缺证据）④ `SetWindowType: permission denied`（libelectron/WMS 侧）⑤ 托盘 `not have subMenuItems`（系统提示，功能正常）⑥ **OHOS 硬解桥僵死**（`DequeueOutput failed`，黑盒；只能靠自愈缩短）⑦ **HTML5 全屏的窗口侧实现**（`requestFullscreen` → `OhosToplevelWindow`，黑盒）——只能从渲染层补信号 |
-| **最后更新** | 2026-12-06 00:0x（**bug 修复对话**；asar `020ec196` → **`17f4565d`**，`fix(fs-exit v3)`；报告 `REPORT-FSEXITV3-2026-12-05.md`） |
+| **最后更新** | 2026-12-06 14:0x（**bug 修复对话**；验收 17f4565d + 新增 `fix(guard v14)`，asar → **`5e5c635d`**；报告 `REPORT-VERIFY-2026-12-06.md`） |
 
-> ⚠️ 任何线动 asar 前：① 读这一段；② `md5sum` 对账；③ 跑 `verify_patches --expect-md5 17f4565d`；
-> ④ 改完再跑一次必须仍 **62/62**；⑤ 回来改这一段。
+> ⚠️ 任何线动 asar 前：① 读这一段；② `md5sum` 对账；③ 跑 `verify_patches --expect-md5 5e5c635d`；
+> ④ 改完再跑一次必须仍 **63/63**；⑤ 回来改这一段。
 > **git 已初始化并推送两端（2026-11-28）**：`github` = `git@github.com:zhao2596989641/Bilibili_hmos_PC.git`、
 > `gitcode` = `git@gitcode.com:zhao2596989641/Bilibili_hmos_PC.git`，初始 commit `a09e388`（1254 文件）。
 > `app.asar` / `libelectron.so` 走 **Git LFS**；`logs/`、`tools/backups/`、`resources/`、构建产物不入库。

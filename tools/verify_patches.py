@@ -286,6 +286,10 @@ def build_spec(asar):
         # 2026-12-05 全屏退出兜底：ArkTS 通道不可靠时，主进程侧三级复验 + 补发
         ('main/app.js', 'fs-exit v3 三级复验补发', f_app, cnt(f_app, 'fix(fs-exit v3)'),
          '700/1500/2600ms 复验；仍全屏则 setFullScreen(false)/unmaximize/强制还原尺寸'),
+        # 2026-12-06 验收发现：guardMaxPos<5 挡死了"起播即卡"场景（36 次恢复里 12 次）
+        ('preload', 'guard v14 起播卡顿放行', f_pre, cnt(f_pre, 'fix(guard v14, 2026-12-06)'),
+         '起播(pos<5)也救：要求 buffered 覆盖 + rs<=2 + 冻结>=8s，防慢网误伤'),
+
 
         ('main/app.js', 'close-owner 去重句柄', f_app, cnt(f_app, '__closeWd'), '连点只挂一个看门狗'),
         ('main/app.js', 'close-watchdog 暂停兜底', f_app, cnt(f_app, 'fix(close-watchdog-pause)'), '接管前先暂停，防窗关了声还在'),
