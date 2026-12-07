@@ -198,6 +198,7 @@ timeout 180 grep 'DequeueOutput' hilog-full.txt | awk '{print $2}' | cut -c1-5 |
 | **`status received` 不能用来判断卡顿时长** | 播放中它本来就是 **5 秒节流上报**（实测 5s:674 / 6s:509 = 95%）。量到的"5~6 秒"是上报周期，不是卡顿。真实卡顿只看 `probe=guard`（nudge/fired/giveup）与 `probe=perr/psnap` |
 | **`hilog-app.txt` 看不到渲染子进程（🔴 2026-12-06 新发现）** | 渲染子进程名是 **`os_electron:Native_libadapter1`**，行首 `E A00000/os_electron:Native_libadapter1/chromium:`，**不含 "bilibili" 也不含 "Electron"**，被 `gather-logs.sh:139` 的 grep 全部丢弃。实测：同一份日志，原模式 55,248 行，加上 `os_electron` 后 **547,696 行**。`DequeueOutput failed` 在 app 日志 **0 次**、full 日志 **101 次**。**⇒ 以后排查解码/GPU/卡顿必须同时 grep `hilog-full.txt`** |
 | **探针 0 次 ≠ 没执行** | 可能被开关关掉了（`METHOD_LOG_ENABLED=false` / `PERF_DIAG=false` / `PERF_SAMPLE_ENABLED=false` / `DL_PROBE=false`），也可能**这个探针名根本不存在**（见下） |
+| 🔴 **解码器报错 ≠ 用户卡顿**（2026-12-07 实测） | `DequeueOutput failed` 94 次里**只有 5 次**对应真卡死（位置冻结）。其余 89 次位置持续推进（每 5s +5~6s），用户无感。**判真卡顿要看 guard 探针命中（nudge/fired），不是看解码器报错数** |
 
 ### 🔴 合法探针名清单（**只有这 27 个，2026-12-06 核对源码**）
 

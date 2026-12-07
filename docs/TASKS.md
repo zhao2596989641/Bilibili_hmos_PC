@@ -20,7 +20,9 @@
 | **T-2026-12-07-02** | **P0** | 🔴 **先清待验队列**（guard v15 / guard v14 / 全屏稳定性 / warm-show）——迁移前必须做，否则出问题分不清是迁移还是补丁 | bug + 主人 | 待办 | 上述项各有明确验收结论 | `STATUS.md` §三 |
 | **T-2026-12-06-08** | P1 | 迁移 v1.21.0-2（**等第 0 步装机验证 + 主人拍板**） | 上游跟进 + bug | 阻塞 | 7 文件重落 + 66/66 以上 + 装机走查通过 | [`sessions/2026-12-07-upstream-handoff-reply.md`](sessions/2026-12-07-upstream-handoff-reply.md) §11 |
 | **T-2026-12-07-03** | **P0** | ✅ **迁移第 0 步 `feat(is-ohos v1)` 已完成**：根 index.js 补 `IS_OHOS:!0`，asar `0ef26f05` / 66/66，HAP 14:52 已构建 | 上游跟进 | ✅ 完成 | verify_patches +1 断言全绿 | `docs/STATUS.md` §一 |
-| **T-2026-12-07-04** | **P0** | **主人装机验证第 0 步**：装 14:52 的 HAP，看渲染层是否拿到 IS_OHOS（当前包无 ohos 分支可激活，属零风险验证；顺带把 guard v15 / v14 一起验） | 主人 | 待验 | 日志 `emit app/getInitInfo` 正常；应用无异常；顺带看 `startup_nudge` / `warmshow` | `docs/STATUS.md` §三 #0 |
+| **T-2026-12-07-04** | **P0** | **主人装机验证第 0 步** | 主人 | ✅ **已验收（12-07 20:0x）** | ✅ `emit app/getInitInfo` × 7；主题/三键未被覆盖；4 小时无异常 | [`sessions/2026-12-07-log-analysis.md`](sessions/2026-12-07-log-analysis.md) §1 |
+| **T-2026-12-07-05** | **P1** | **`fix(guard v15)` 起播分支仍无实机样本**（`startup_nudge=0`） | bug | 待办 | 出现「点开视频卡 0.x 秒」时日志有 `startup_nudge=1` | 同上 §5 |
+| **T-2026-12-07-06** | P2 | **解码器僵死观测口径更新**：94 次 `DequeueOutput failed` 里只有 5 次对应真卡死（位置冻结），其余自行恢复 | — | ✅ 已记录 | 判据写入报告 | 同上 §3.4 |
 | T-2026-12-06-02 | **P0** | **guard v14 装机验收**：装 12-06 14:04 的 HAP，复现"点开视频卡在 0.x 秒" | bug + 主人 | 待验 | 日志出现 `probe event=guard ... nudge=1`（v13 时被 `guardMaxPos<5` 全挡） | `../share/reports/REPORT-VERIFY-2026-12-06.md` §6 |
 | T-2026-12-06-03 | P1 | 全屏退出长期稳定性观察（本次 8/8 一级成功，样本少） | bug | 待验 | 连续 N 天无 `fs-exit-stuck` / 无 `STILL` | `../share/reports/REPORT-VERIFY-2026-12-06.md` §2 |
 | T-2026-12-06-04 | P1 | 与 bug 线商议本轮日志发现的问题（见 §三"日志观察"） | 上游跟进 + bug | 待办 | 每条观察有结论：修 / 不修 / 需更多证据 | `docs/sessions/2026-12-06-logreview.md` |

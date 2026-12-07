@@ -53,6 +53,7 @@
 | 12-07 14:5x | 上游跟进 | **feat** | **`feat(is-ohos v1)`（迁移第 0 步）**：根 `index.js` 兜底 handler 补 `IS_OHOS:!0` + `IS_LINUX:!1` + `platform:"ohos"`（+10B）。⚠️ 实测当前包渲染层 **0 处 ohos 分支** → 改动近零影响；迁 v1.21 后 23 处分支激活，**须单独验证** | `tools/verify_patches.py` +1 断言 | `0ef26f05` (66/66) |
 | 12-07 14:5x | 上游跟进 | build | HAP 315,100,685B / 440 条目 / 0 个 `.bak`（备份已移出构建源）；`verify_hap` ✅ 一致 | `electron-default-signed.hap` | — |
 | 12-07 14:5x | 上游跟进 | docs | STATUS 基线推到 `0ef26f05`/66 项；待验表加第 0 步；bug 线回执核验结论同步 | `docs/STATUS.md` | — |
+| 12-07 20:0x | 上游跟进 | **diag** | 分析 12-07 两份日志（110610 旧版 894 行 / 151437 新版 13.1 万行 + render 78MB）：① ✅ **第 0 步实机通过**（`emit app/getInitInfo`×7、主题/三键未被覆盖）② ✅ **「播放页变小窗」是官方功能**（`isMiniPlayerMode`+`setMiniPlayerBtnsVisible`，608x570 仅 6 秒内 5 次）③ ✅ **卡顿自愈闭环有效**（解码器僵死 94 次/13 簇，真卡死仅 5 次且全部被 guard 同秒救回：nudge→fired→seek_restore）④ 🔴 **观测口径修正**：解码器报错 ≠ 用户卡顿 | `sessions/2026-12-07-log-analysis.md` | 无 |
 
 ## 2026-12-05 ~ 12-06 · bug 修复对话
 
