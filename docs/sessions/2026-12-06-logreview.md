@@ -70,7 +70,7 @@ grep -cE "<原10个关键词>|os_electron" hilog-full.txt → 547,696 行
 2. **卡顿排查的结论可能失真**：过去几轮"没有 nudge/fired"可能部分是因为真的没卡，
    也可能是卡了但证据被过滤掉（虽然 `probe=guard` 走的是主进程 tag，不受影响，
    但**解码器侧的直接证据一直缺失**）。
-3. **`REPORT-STALL-2026-11-27.md` 的结论需要重新审视**——那份报告用的日志是否也是被过滤的 app 日志？
+3. **`../../share/REPORT-STALL-2026-11-27.md` 的结论需要重新审视**——那份报告用的日志是否也是被过滤的 app 日志？
 
 ### `DequeueOutput failed` 本次实际分布（从 full 日志挖出）
 
@@ -202,7 +202,7 @@ grep -aE "bilibili|WebEngine|MediaSession|AppWindow|PlayerService|\[Index\]|stat
 | **媒体桥连接健康** | `conn opened` 275 次 / `conn closed` 270 次，全部 `(peer-close)`，无 error/timeout |
 | **分享功能正常** | `ShareMeta` 63 次，缩略图按 20 条上限滚动清理 11 次 |
 | **窗口状态无异常** | `OnWindowStatusChange` 58 次，**无 `STILL`** |
-| **fs-exit 8/8 一级成功** | bug 线已核（`REPORT-VERIFY-2026-12-06.md` §2） |
+| **fs-exit 8/8 一级成功** | bug 线已核（`../../share/reports/REPORT-VERIFY-2026-12-06.md` §2） |
 
 ---
 
@@ -284,7 +284,7 @@ send  splash  theme  unload  warmshow  winop
 | # | 事项 | 需要 bug 线回答 |
 |---|---|---|
 | **1** | **`gather-logs.sh` 过滤器漏掉渲染子进程**（app 日志 55,248 行 → 加上 `os_electron` 后 547,696 行） | 是否同意修？改 `hilog-app.txt` 的模式，还是另出 `hilog-render.txt`？（**这条优先级最高，影响所有后续排查**） |
-| 2 | `REPORT-STALL-2026-11-27.md` 的结论是否建立在被过滤的日志上 | 若需要，重新用 full 日志复核一遍（本次 full 日志里 `DequeueOutput failed` 有 101 次，app 日志 0 次） |
+| 2 | `../../share/REPORT-STALL-2026-11-27.md` 的结论是否建立在被过滤的日志上 | 若需要，重新用 full 日志复核一遍（本次 full 日志里 `DequeueOutput failed` 有 101 次，app 日志 0 次） |
 | 3 | 状态栏 pixelmap 超限 26 次 | 托盘图标 v2/v3 是否覆盖了 `StatusbarManager` 路径？要不要修？ |
 | 4 | `GetBrowserCloseResponse timeout` 1 次 | 是 `fix(s1)` 的正常兜底，还是异常？ |
 | 5 | `Failed to move the window code 1300010` 1 次 | 是否需要在 `fs-exit` 系列里处理这个具体错误码？ |

@@ -132,7 +132,7 @@ git push gitcode main     # gitcode 是兜底，优先保证它能上去
 |---|---|
 | `share/README.md` | **跨线排队入口**（谁要动 asar 先在这里报）+ 指向 `docs/STATUS.md`。它的"当前状态"段降级为镜像，**以 STATUS.md 为准** |
 | `share/HANDOFF-*.md` | 历史交接快照（已加"历史快照"横幅），架构/SOP 部分仍可读，基线数字作废 |
-| `share/REPORT-*.md`、根目录 `REPORT-*.md` | 单轮专题报告，**证据价值最高**，在做同类问题时先搜这里 |
+| `../share/REPORT-*.md`、根目录 `REPORT-*.md` | 单轮专题报告，**证据价值最高**，在做同类问题时先搜这里 |
 | `docs/reference/` | 原 `.workbuddy/memory/topics/` 的 17 份专题（断流、补丁审计、HDR…），**内容保留、数字作废** |
 | `docs/history/daily/` | 原 `.workbuddy/memory/2026-*.md` 的 23 份每日日志，一手记录 |
 | `~~.workbuddy/~~` | ⛔ **已彻底删除（2026-12-07）**：那是 WorkBuddy 的私有目录（memory + skills + tmp，共 3.0GB），不是 DSH 的机制。有价值的内容已迁入 `reference/`、`history/daily/`、`history/full/`；`skills/` 是通用鸿蒙模板（零项目特有内容）故未保留；上游原包移至 `resources/upstream-asar/` |

@@ -237,6 +237,38 @@ send  splash  theme  unload  warmshow  winop
 | **播控封面** | `mediaImage` **只认本地 uri** → 必须转成 PixelMap |
 | **libelectron.so** | 155.8MB C++ 黑盒，**不可改**。瓶颈在它（如零拷贝缺失）就记"需上游配合" |
 
+## 5.0.5 应用分身 userData 在哪看（主人 2026-12-07 问过）
+
+应用分身（`feat(appclone)`）的 userData 路径形如：
+
+```
+/data/app/el2/100/base/com.bilibili.ohos_electron/files       ← 主应用
+/data/app/el2/100/base/com.bilibili.ohos_electron1/files      ← 分身 1
+/data/app/el2/100/base/com.bilibili.ohos_electron2/files      ← 分身 2
+```
+
+（App 视角是 `/data/storage/el2/base/files`，hdc 视角是上面那个绝对路径。）
+
+**三种查看方式，按易用度排**：
+
+1. **看日志（最简单，不用连设备）**：抓一次日志，在 `hilog-app.txt` 里搜
+   `probe event: event=paths`，它会打出 `ud=` 和 `home=` 字段，直接显示该进程用的 userData 路径；
+2. **看端口文件**：各分身的 `haps/electron/files/bridge_port.txt` 内容不同
+   （主 23333、分身 +10 递增），侧面证明是独立进程独立沙箱；
+3. **hdc 直接看**（需用户域权限，DSH 沙箱内不可用）：
+   ```bash
+   hdc shell ls /data/app/el2/100/base/ | grep bilibili
+   ```
+
+**判定标准**：两个分身若 userData 路径**相同**，Cookie/登录态会打架——
+那时需要 `app.setPath('userData', ...)` 加分身后缀（属 asar 改动）。
+
+> 2026-12-07 主人反馈「下载目录、软件内单独设置都正常」⇒ **大概率已隔离**，
+> 但未逐项核对过 `probe=paths` 的实际路径值。
+
+---
+
+
 ## 5.1 API 与陷阱
 
 - **API 用法一律以 API 26 官方文档 / 本地 d.ts 为准**，禁止凭记忆写：

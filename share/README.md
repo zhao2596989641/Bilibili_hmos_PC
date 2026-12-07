@@ -14,11 +14,11 @@
 | **当前 asar 基线** | **`89a43971`**（77,811,559B / 2026-12-07 11:0x / verify_patches **65/65**）＝ `5e5c635d` + **`fix(guard v15)` 起播独立救场 + warm-show 延迟显示适配**（HAP 315,100,705B，`verify_hap` 已核） |
 | **上一版** | `5e5c635d`（12-06 14:0x，63/63，回滚点 `tools/backups/app.asar.bak-5e5c635d`）→ `17f4565d`（62/62）→ `020ec196`（61/61） |
 | **状态** | 🟢 HAP **12-07 11:0x / 315,100,705B / 440 条目 / 无 .bak**，内 asar = `89a43971`（`verify_hap` ✅）；待装机验起播卡顿与白屏自愈 |
-| **本轮改了什么** | **三线索同一病因（12-07 日志 174,051 行）**：① 16:13「播放不出来」= guard 重载**成功**（`fired=1 frozen=10987`），但**新页面又从 pos=0 卡住**而 v14 的起播分支「只检查不动作」（检查完继续走主路径，又被 covers 判据挡掉）→ **v15 让起播走独立路径、满足即 nudge 并 return**，nudge 无效 15s 升 reload ② 10:41 白屏窗口 = 裸页（`params=null`、`psnap title=undefined&n=527&app=1`，与 12-03 同型），而 `warmshow=0` 未自愈：裸页创建 10:41:18、窗口 10:41:25 才显示（**隔 7s**），探测预算 5 次×1s 早耗光 → **v15 预算 5→20、间隔 1s→3s、连续确认 2→1**。新增 `startup_nudge` 探针。详见 `REPORT-THREE-2026-12-07.md` |
+| **本轮改了什么** | **三线索同一病因（12-07 日志 174,051 行）**：① 16:13「播放不出来」= guard 重载**成功**（`fired=1 frozen=10987`），但**新页面又从 pos=0 卡住**而 v14 的起播分支「只检查不动作」（检查完继续走主路径，又被 covers 判据挡掉）→ **v15 让起播走独立路径、满足即 nudge 并 return**，nudge 无效 15s 升 reload ② 10:41 白屏窗口 = 裸页（`params=null`、`psnap title=undefined&n=527&app=1`，与 12-03 同型），而 `warmshow=0` 未自愈：裸页创建 10:41:18、窗口 10:41:25 才显示（**隔 7s**），探测预算 5 次×1s 早耗光 → **v15 预算 5→20、间隔 1s→3s、连续确认 2→1**。新增 `startup_nudge` 探针。详见 `reports/REPORT-THREE-2026-12-07.md` |
 | **已改完待构建** | 无（12-07 11:0x HAP 已含 guard v15） |
 | **下一轮待办** | ① 装机验：起播卡住应出 **`startup_nudge=1`**（新探针）；白屏应出 **`warmshow hide=1`** ② 回归：正常播放/慢网不应出现 startup_nudge，正常看视频不应出现 warmshow ③ `Drain failed Illegal state:3` 黑盒（16:13 现场卡顿前后各一次）④ 裸页为何被创建并显示（只修了显示后自愈）⑤ 18:00 观测：主人称「点托盘会重新启动」但日志显示 pid 未变，实为 `boot-early-show` 提前显示 |
 | **已确认不可修** | ① libelectron `Adapter` 的 GPU 清理错误 `1901005`（黑盒）② `process.execPath` 指向 `entry/` 模块 ③ 主题 `decor` 轮询、`close-scope` 合并（缺证据）④ `SetWindowType: permission denied`（libelectron/WMS 侧）⑤ 托盘 `not have subMenuItems`（系统提示，功能正常）⑥ **OHOS 硬解桥僵死**（`DequeueOutput failed`，黑盒；只能靠自愈缩短）⑦ **HTML5 全屏的窗口侧实现**（`requestFullscreen` → `OhosToplevelWindow`，黑盒）——只能从渲染层补信号 |
-| **最后更新** | 2026-12-07 11:0x（**bug 修复对话**；asar `5e5c635d` → **`89a43971`**，`fix(guard v15)`；报告 `REPORT-THREE-2026-12-07.md`） |
+| **最后更新** | 2026-12-07 11:0x（**bug 修复对话**；asar `5e5c635d` → **`89a43971`**，`fix(guard v15)`；报告 `reports/REPORT-THREE-2026-12-07.md`） |
 
 > ⚠️ 任何线动 asar 前：① 读这一段；② `md5sum` 对账；③ 跑 `verify_patches --expect-md5 89a43971`；
 > ④ 改完再跑一次必须仍 **65/65**；⑤ 回来改这一段。

@@ -144,6 +144,7 @@ sh tools/gather-logs.sh --stop      # 停止 + 打包
 | [`docs/TASKS.md`](docs/TASKS.md) | 任务台账 |
 | [`docs/LOGBOOK.md`](docs/LOGBOOK.md) | AI 活动流水账 |
 | [`docs/`](docs/) | 文档中枢说明与接手清单 |
+| [`share/reports/`](share/reports/) | ⭐ **单轮专题报告**（按时间倒序索引，证据价值最高） |
 | `share/HANDOFF-DSH-2026-11-27.md` | 总交接（历史快照）：架构 / 构建 / 补丁体系 / 功能台账 / SOP |
 | `share/HANDOFF-PERF-2026-11-28.md` | 性能优化交接（卡顿/反应慢的靶子与测量方法） |
 | `share/REPORT-UPSTREAM-2026-11-27.md` | 上游 v1.20.0-1 → v1.20.0-3 迁移记录 |
@@ -151,7 +152,8 @@ sh tools/gather-logs.sh --stop      # 停止 + 打包
 | `share/REPORT-BUGFIX-2026-11-27.md` / `REPORT-BUGFIX2-*` | bug 修复两轮 |
 | `share/REPORT-REVIEW-2026-11-27.md` | 全篇复核 |
 | `share/README.md` | 跨线排队入口（谁在改 asar）；状态以 `docs/STATUS.md` 为准 |
-| `.workbuddy/memory/` | 项目长期记忆与专题文档 |
+| `docs/reference/` | 专题资料：断流排查、补丁审计、HDR 结案等 17 份 |
+| `docs/history/` | 历史日志（daily 23 份 + full 完整版） |
 
 ## 八、本仓库不包含的内容
 

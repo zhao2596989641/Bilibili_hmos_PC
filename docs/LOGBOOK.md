@@ -45,27 +45,31 @@
 | 12-07 12:2x | 上游跟进 | docs | 归档唯一有价值的历史文件：`_archive/2026-11/2026-11-05-full.md`（70KB 完整版迁移记录）→ `docs/history/full/`，md5 校验一致 | `docs/history/full/README.md` | 无 |
 | 12-07 12:2x | 上游跟进 | **diag** | **逐补丁判定 v1.21.0-2 可迁移性**：7 个补丁**全部可重挂**，未发现鸿蒙硬限制。关键数据：preload 公共前缀 245B / 公共后缀 726B（snippet 拼接点存活）；`main/app.js` 全部核心 API 存活 | 交接文档 §3 | 无 |
 | 12-07 12:2x | 上游跟进 | docs | 产出**给 bug 线的迁移交接**：分工方案 + 6 个待核验问题 + 阶段划分（先你核验→我再预演→两人分头迁移） | `sessions/2026-12-07-upstream-migration-handoff.md` | 无 |
+| 12-07 12:4x | 上游跟进 | **verify** | 🎉 **最老悬案结案**：主人实机确认「上一集/下一集」**正常可用**（从未实测过，链路悬了 2 个月） | `docs/TASKS.md` T-STALE-01 | 无 |
+| 12-07 12:4x | 上游跟进 | **verify** | 主人实机反馈：应用分身**下载目录 + 软件内设置均正常**（userData 路径未逐项确认）；renderLimit、托盘 pixelmap **体感无问题** → 两项降级 | `docs/STATUS.md` §三 | 无 |
+| 12-07 12:4x | 上游跟进 | docs | 根目录 6 份 `REPORT-*.md` 收进 `share/reports/` + 建索引；批量修正 20 处引用，**死链清零** | `share/reports/README.md` | 无 |
+| 12-07 12:4x | 上游跟进 | docs | PLAYBOOK 新增 §5.0.5「应用分身 userData 在哪看」（三种查法 + 判定标准），备主人以后核对 | `docs/PLAYBOOK.md` §5.0.5 | 无 |
 
 ## 2026-12-05 ~ 12-06 · bug 修复对话
 
 | 时间 | 线 | 类型 | 做了什么 | 指针 | asar |
 |---|---|---|---|---|---|
-| 12-05 23:19 | bug | fix | `fix(guard v13)` 暂停恢复自愈 + `fix(fs-exit v2)` | `REPORT-GUARDV13-2026-12-05.md` | `020ec196` (61/61) |
-| 12-05 23:58 | bug | fix | `fix(fs-exit v3)`：不依赖不确定的 ArkTS 通道，主进程三级复验补发 | `REPORT-FSEXITV3-2026-12-05.md` | `17f4565d` (62/62) |
-| 12-06 14:04 | bug | verify+fix | 验收 `17f4565d`：fs-exit 8/8 成功；发现 `guardMaxPos<5` 挡死起播卡顿 → `fix(guard v14)` | `REPORT-VERIFY-2026-12-06.md` | `5e5c635d` (63/63) |
+| 12-05 23:19 | bug | fix | `fix(guard v13)` 暂停恢复自愈 + `fix(fs-exit v2)` | `../share/reports/REPORT-GUARDV13-2026-12-05.md` | `020ec196` (61/61) |
+| 12-05 23:58 | bug | fix | `fix(fs-exit v3)`：不依赖不确定的 ArkTS 通道，主进程三级复验补发 | `../share/reports/REPORT-FSEXITV3-2026-12-05.md` | `17f4565d` (62/62) |
+| 12-06 14:04 | bug | verify+fix | 验收 `17f4565d`：fs-exit 8/8 成功；发现 `guardMaxPos<5` 挡死起播卡顿 → `fix(guard v14)` | `../share/reports/REPORT-VERIFY-2026-12-06.md` | `5e5c635d` (63/63) |
 
 ## 2026-12-03 · bug 修复对话
 
 | 时间 | 线 | 类型 | 做了什么 | 指针 | asar |
 |---|---|---|---|---|---|
-| 12-03 16:55 | bug | diag | `diag(boot-stale-player)`：打开软件蹦白屏播放页 = 遗留隐藏播放窗 + 页面前端已死（无代码改动） | `REPORT-BOOTSTALE-2026-12-03.md` | 无 |
-| 12-03 17:48 | bug | fix | `fix(warm-show v1)`：裸播放页误显示自愈（推翻上一份的"页面已死"结论） | `REPORT-WARMSHOW-2026-12-03.md` | `f6022c8c` (58/58) |
+| 12-03 16:55 | bug | diag | `diag(boot-stale-player)`：打开软件蹦白屏播放页 = 遗留隐藏播放窗 + 页面前端已死（无代码改动） | `../share/reports/REPORT-BOOTSTALE-2026-12-03.md` | 无 |
+| 12-03 17:48 | bug | fix | `fix(warm-show v1)`：裸播放页误显示自愈（推翻上一份的"页面已死"结论） | `../share/reports/REPORT-WARMSHOW-2026-12-03.md` | `f6022c8c` (58/58) |
 
 ## 2026-11-28 · bug 修复对话
 
 | 时间 | 线 | 类型 | 做了什么 | 指针 | asar |
 |---|---|---|---|---|---|
-| 11-28 22:2x | bug | diag | 核 22:22 日志身份：**该日志里没有全屏动作**（流式抓取 19:19 就断了） | `REPORT-FSEXIT-2026-11-28.md` §1 | 无 |
+| 11-28 22:2x | bug | diag | 核 22:22 日志身份：**该日志里没有全屏动作**（流式抓取 19:19 就断了） | `../share/REPORT-FSEXIT-2026-11-28.md` §1 | 无 |
 | 11-28 23:04 | bug | fix | `fix(fs-exit v1)`：preload 监听 fullscreenchange + 主进程留痕 + ArkTS `unMaximize` 自愈校验 | 同上 §3 | `d2857d34` (55/55) |
 | 11-28 23:13 | bug | build | HAP 315,043,343B / 440 条目 / 无 `.bak` | 同上 §6 | — |
 
@@ -73,10 +77,10 @@
 
 | 时间 | 线 | 类型 | 做了什么 | 指针 | asar |
 |---|---|---|---|---|---|
-| 11-27 20:07 | 上游 | migrate | 从 v1.20.0-1 → **v1.20.0-3**（三方合并，7 文件补丁重落；撤掉 `fix(player-core-url)`） | `share/REPORT-UPSTREAM-2026-11-27.md` | `652ad7c7` (50/50) |
-| 11-27 22:04 | bug | fix | 关窗/全屏关窗/托盘/META 等一轮修复 | `share/REPORT-BUGFIX-2026-11-27.md` | `3150fb1f` (52/52) |
-| 11-27 22:06 | perf | diag | 播放卡顿根因：OHOS 解码器僵死（不是网络慢） | `share/REPORT-STALL-2026-11-27.md` | 无 |
-| 11-27 23:23 | bug | fix | 托盘图标 v2/v3 + 菜单去重 + ShareMeta 预热带节流 | `share/REPORT-REVIEW-2026-11-27.md` | 无（只改 ArkTS） |
+| 11-27 20:07 | 上游 | migrate | 从 v1.20.0-1 → **v1.20.0-3**（三方合并，7 文件补丁重落；撤掉 `fix(player-core-url)`） | `../share/REPORT-UPSTREAM-2026-11-27.md` | `652ad7c7` (50/50) |
+| 11-27 22:04 | bug | fix | 关窗/全屏关窗/托盘/META 等一轮修复 | `../share/REPORT-BUGFIX-2026-11-27.md` | `3150fb1f` (52/52) |
+| 11-27 22:06 | perf | diag | 播放卡顿根因：OHOS 解码器僵死（不是网络慢） | `../share/REPORT-STALL-2026-11-27.md` | 无 |
+| 11-27 23:23 | bug | fix | 托盘图标 v2/v3 + 菜单去重 + ShareMeta 预热带节流 | `../share/REPORT-REVIEW-2026-11-27.md` | 无（只改 ArkTS） |
 
 ## 2026-11-28 · 交接 + git 初始化
 
@@ -108,10 +112,10 @@
 | 时间 | 线 | 类型 | 做了什么 | 指针 | asar |
 |---|---|---|---|---|---|
 | 12-07 10:50 | bug 修复 | diag | 分析 `export-20261207-104140`（174,051 行应用 + 94MB render 日志，覆盖 12-06 15:29→12-07 10:41） | 本表下行 | 无 |
-| 12-07 11:0x | bug 修复 | diag | **O-01 被实证**：`DequeueOutput failed` 在 app 日志 0 次、**render 日志 102 次**，精确命中 16:13 卡顿时段 | `REPORT-THREE-2026-12-07.md` §1修正 | 无 |
+| 12-07 11:0x | bug 修复 | diag | **O-01 被实证**：`DequeueOutput failed` 在 app 日志 0 次、**render 日志 102 次**，精确命中 16:13 卡顿时段 | `../share/reports/REPORT-THREE-2026-12-07.md` §1修正 | 无 |
 | 12-07 11:0x | bug 修复 | diag | **重大修正**：16:13「播放不出来」真因是 `WiseplayDRM` 解码器僵死；**重载后 4 秒内又僵死**（16:13:34），"重载=唯一解"需重审 | 同上 §6/§7 | 无 |
 | 12-07 11:0x | bug 修复 | diag | 10:41 白屏 = 裸页（`player-create: params=null`、`psnap title=undefined&n=527`），render 日志 0 次解码器错误 ⇒ 与解码器无关 | 同上 线索② | 无 |
-| 12-07 11:1x | bug 修复 | fix | `fix(guard v15)`：起播卡顿走独立路径（满足即 nudge+return，无效 15s 升 reload）；warm-show 预算 5→20 / 间隔 1s→3s / 确认 2→1 | `REPORT-THREE-2026-12-07.md` §3 | `89a43971` / 65-65 |
+| 12-07 11:1x | bug 修复 | fix | `fix(guard v15)`：起播卡顿走独立路径（满足即 nudge+return，无效 15s 升 reload）；warm-show 预算 5→20 / 间隔 1s→3s / 确认 2→1 | `../share/reports/REPORT-THREE-2026-12-07.md` §3 | `89a43971` / 65-65 |
 | 12-07 11:1x | bug 修复 | verify | 新增 `tools/_test_guardv15.js` 逻辑单测 6 项全过（含慢网/有帧不误伤、延迟 7s 能开火） | `tools/_test_guardv15.js` | 无 |
 | 12-07 11:2x | bug 修复 | build | HAP 315,100,705B / 440 条目 / 无 .bak；`verify_hap` 与 `verify_patches` 均通过 | `docs/STATUS.md` §一 | `89a43971` |
 
