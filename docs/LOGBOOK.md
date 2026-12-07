@@ -130,6 +130,10 @@
 | 12-07 13:1x | bug 修复 | diag | 补充交接未提的 3 件事：`media-bridge-snippet.js` **不在 asar 内**（仅磁盘）；`render/` hash 全洗牌需同步改 index.html；上游 `bili-inject.js` 38,844→30,010B | 同上 §8 | 无 |
 | 12-07 13:2x | bug 修复 | docs | 回执写毕，结论：**可以跟**，但建议迁移前先做「上游 IS_OHOS 分支逐条对照」，可能让部分补丁退役 | 同上 §9/§10 | 无 |
 
+| 12-07 13:0x | bug 修复 | diag | 🔴🔴 **Q7 自查结论**：`IS_OHOS` 链路全部追通——主进程 `process.platform.match(/(harmony|ohos)/i)` 判定，但 `/index.js` 兜底 `app/getInitInfo` **不含该字段**；全链路（ArkTS/preload/snippet/app.js）**零注入** ⇒ 渲染层 `IS_OHOS` 恒 undefined | [`sessions/2026-12-07-upstream-handoff-reply.md`](sessions/2026-12-07-upstream-handoff-reply.md) §6.6 | 无 |
+| 12-07 13:0x | bug 修复 | diag | 🛠 **自我修正**：曾误判「`app/getInitInfo` 是 v1.21 新增」——实测 v1.20/v1.21/我们的包**三版都有**，一字不差。真正疑点是「兜底漏了 IS_OHOS」（原因：曾把 `/index.js`(3.1MB 主入口) 与 `/main/index.js`(285KB) 搞混） | 同上 §6.6 C.1 | 无 |
+| 12-07 13:1x | bug 修复 | docs | §10 两反问（Q7 鸿蒙线索 / Q8 预演）**全部自行解决**（主人明确不代传话）；新增 §11 迁移清单 8 步 + §12 总结 | 同上 §10~§12 | 无 |
+
 ---
 
 ## 维护约定

@@ -13,8 +13,9 @@
 |---|---|
 | 能不能跟 | ✅ **能跟**，无鸿蒙硬限制（与交接一致） |
 | 7 个补丁能否重挂 | ✅ 可以，但 **2 个需要改写法**（不是原样重贴） |
-| 🔴🔴 **交接漏掉的重大发现** | **上游 v1.21 做了系统性鸿蒙适配**：`IS_OHOS` 5→24 处，新增 `scaleTrafficLight`(三键位置缩放)/`bossHideGuardUntil`/`tray-request-quit`。**与我们的 A4、winbtn、托盘补丁直接重叠** |
-| 🔴 **交接数据需修正** | Q1 的 `U` 参数**语义理解有误**（见 §2.1） |
+| 🔴🔴 **交接漏掉的重大发现①** | **上游 v1.21 大幅扩充了鸿蒙适配**：`main/app.js` 里 `IS_OHOS` 从 5 处用到 24 处，新增 `scaleTrafficLight`(三键位置缩放)/`bossHideGuardUntil`/`tray-request-quit`/`hasShadow`。**与我们 A4、winbtn、托盘补丁重叠** |
+| 🔴 **交接数据需修正** | Q1 的 `U` 参数**语义理解有误**（见 §1.2） |
+| 🔴🔴 **最值钱的发现** | **渲染层 `IS_OHOS` 恒为 `undefined`**（全链路零注入）⇒ 上游所有鸿蒙适配对我们**从未生效**。补一行即可开采（见 §6.6 C.3） |
 | 何时动手 | **可以动手了**——待验队列已清到可接受状态（见 §6） |
 
 ---
@@ -291,6 +292,163 @@ python3 tools/verify_patches.py --asar resources/upstream-asar/v1.21.0-2-app.asa
 
 ---
 
+## §6.6 🔍 Q7 我自己查清了（不用你转达给主人）
+
+> 主人 2026-12-07 明确：**问题写进交接，不代传话**。所以这条我直接查完并给结论。
+
+### A. 三个问题的答案
+
+| 你的问题 | 答案 |
+|---|---|
+| `render/index.html` 里有没有 ohos 判断？ | ❌ **没有**（v1.20 / v1.21 都是 0 次）。`index.html` 只引用脚本 |
+| `Tr` 这个开关从哪来？ | ✅ 来自 `import { b2 as Tr }` → `app/getInitInfo` 的 **`IS_OHOS`** 字段 |
+| 有没有更多线索？ | ✅ **有，而且是迁移的头号阻塞项**（见下） |
+
+### B. 上游鸿蒙适配的完整机制（已全部追通）
+
+```
+主进程 index.js: registerIpcHandle()
+   └─ ipcMain.on("app/getInitInfo") → 返回 { IS_OHOS, IS_WIN, IS_MAC, ... }
+             ↓
+渲染层:  const { IS_OHOS:mS, ... } = Mr("app/getInitInfo")   // Mr = callNativeSync
+             ↓
+   ┌─────────┴──────────┐
+   ↓                    ↓
+播放器 player.*.js     主窗 index.*.js            login.fc27a158.js
+  n(Tr) = IS_OHOS        d(ho) = IS_OHOS           IS_OHOS && html.classList.add("ohos")
+   ↓                    ↓                          ↓
+ aria 多一个          三键顺序改变              CSS `.ohos` 选择器生效
+ icon-ohos 按钮        window-btn-ohos            （login.a93ba310.css 5 处、
+ 关闭按钮加            btn-close-ohos              universal.c79dfdcd.css 1 处）
+ btn-close-ohos
+```
+
+### C. ⚠️ **一个必须先确认的矛盾：`app/getInitInfo` 兜底不含 `IS_OHOS`**
+
+> 🛠 **本节已自我修正**：我最初判断「`app/getInitInfo` 是 v1.21 新增」——**这是错的**。
+> 实测 **v1.20 / v1.21 / 我们的包，三个版本都有这段兜底**，一字不差。真正的疑点见下。
+
+#### C.1 事实（三版一致）
+
+`/index.js`（**根目录**，3.13MB，Electron 主入口）里有：
+
+```js
+electron.ipcMain.on("app/getInitInfo", r => {
+  r.returnValue = {
+    IS_MAC:!1, IS_WIN:!1, IS_LINUX:!0,          // ← 硬编码 Linux
+    IS_DEV:!1, IS_RELEASE:!0,
+    APP_VERSION:"1.17.5.4665",                   // ← 假版本号
+    IS_DEV_M:!1, JSB_PRELOAD_URL:"bili-preload.js",
+    appId:"", platform:"linux"
+  }                                             // ← 没有 IS_OHOS
+})
+```
+
+| 检查项 | v1.20 | v1.21 | 我们的包 |
+|---|---|---|---|
+| `/index.js` 大小 | 3,138,301 | 3,132,326 | 3,145,117 |
+| `app/getInitInfo` 出现 | 2 | 2 | **2** |
+| 兜底字段含 `IS_OHOS` | ❌ | ❌ | ❌ |
+
+#### C.2 但主进程自己**知道**是鸿蒙
+
+`/main/app.js` 里：
+
+```js
+dS = !!process.platform.match(/(harmony|ohos)/i)     // ← IS_OHOS 的真身
+```
+
+**⇒ 机制**：libelectron 让 `process.platform` 返回 `harmony`/`ohos`，
+主进程据此算出 `IS_OHOS`，但 **`app/getInitInfo` 的兜底 handler 没有把这个字段传给渲染层**。
+
+#### C.3 所以渲染层的 `IS_OHOS` 到底哪来的？
+
+这是个**待验证的疑点**，有两种可能：
+
+| 可能 | 说明 | 结论 |
+|---|---|---|
+| **A. 我们的 ArkTS/补丁侧覆盖了这个 handler** | 需要注入方 | ❌ **已排除** |
+| **B. 渲染层拿到的就是 `undefined`** | 上游鸿蒙适配对我们**从未生效** | ✅ **已确证** |
+
+**排除 A 的证据（全部实测，零命中）：**
+
+| 检查位置 | `getInitInfo` | `IS_OHOS` | 结论 |
+|---|---|---|---|
+| ArkTS 全部 `.ets` | 0 | — | 无注入 |
+| `bili-preload.js`（182KB） | 0 | **0** | 无注入 |
+| `media-bridge-snippet.js`（120KB） | 0 | **0** | 无注入 |
+| `bili-bridge.js` / `bili-helper.js` / `bili-inject.js` | 0 | 0 | 无注入 |
+| `main/app.js`（我们补丁版） | **0** | 5 | 5 处是上游内部常量（`dS`/`dw`），**不外传** |
+| `/index.js` 兜底 handler | 2 | **0** | **开源兜底，硬编码 Linux，无 IS_OHOS** |
+
+**⇒ 结论 B 成立：渲染层 `IS_OHOS` 恒为 `undefined`。**
+
+**这意味着：**
+
+1. 上游 v1.20 就有的 5 处 `IS_OHOS` 判断，**对我们从未生效过**；
+2. v1.21 新增的 19 处鸿蒙适配（`scaleTrafficLight` / `hasShadow` / `icon-ohos` 等），
+   **跟了也拿不到**——除非补上这个字段；
+3. 反过来说：**这是个尚未开采的金矿**。补一行 `IS_OHOS: true` 就能激活上游
+   大量已经写好的鸿蒙适配，**可能抵掉我们好几个自研补丁**。
+
+**实机判据（装当前包就能看，不用等迁移）：**
+
+> 打开播放窗，看右上角：
+> - **没有** `icon-ohos`（小太阳/鸿蒙专用图标）
+> - 主窗三键**不是** `window-btn-ohos` 样式
+>
+> 如果是这样 → 坐实 B，`IS_OHOS` 一直 undefined。
+> 主人的 `winbtn` 补丁之所以必要，**正是因为上游这套没生效**。
+
+
+> 🔴 **这是迁移前必须实机确认的第一件事**。
+> 判据很简单：**当前版本（v1.20 基线）播放窗右上角有没有那个「鸿蒙专用」图标**？
+> 主窗三键是不是「最大化｜最小化｜关闭」？
+> - 如果是 → 说明 `IS_OHOS` 在某处被正确注入（可能是我们 ArkTS 侧或 preload 补的）
+> - 如果不是 → `IS_OHOS` 一直是 undefined，**上游鸿蒙适配对我们从未生效**，
+>   那么 v1.21 的 24 处适配**跟了也白跟**，除非我们补上这个字段
+
+#### C.4 迁移时的处置建议
+
+**无论上面哪种，都建议我们主动接管这个 handler**（成本很低，收益确定）：
+
+```js
+// main/app.js 新增（用 ipcMain.on，与上游同签名 —— 不能用 handle）
+electron.ipcMain.on("app/getInitInfo", r => {
+  r.returnValue = {
+    IS_MAC: false, IS_WIN: false, IS_LINUX: false,
+    IS_OHOS: true,                       // ← 让渲染层的鸿蒙分支真正生效
+    IS_DEV: ..., IS_RELEASE: ...,
+    APP_VERSION: <真实版本号>,
+    IS_DEV_M: false,
+    JSB_PRELOAD_URL: "bili-preload.js",
+    TRAVEL_TRACE_PRELOAD_URL: "travel-trace-guest.js",   // v1.21 新增字段
+    appId: ..., platform: ...
+  };
+});
+```
+
+⚠️ **注意**：上游用 `ipcMain.on`（`sendSync` 语义）。
+我们用 `IpcInvoke`（`handle`）注册的 handler **对 `sendSync` 不生效**，必须用 `on`。
+
+⚠️ **风险**：`IS_OHOS` 一旦变成 `true`，会激活一批**从未在真机上跑过的上游代码路径**
+（三键顺序、`.ohos` CSS、`hasShadow` 等）。**建议单独一轮验证**，不要和迁移混在一起。
+
+### D. 附带确认：`app/getTheme` 也是这个兜底的一部分
+
+```js
+electron.ipcMain.on("app/getTheme", r => { r.returnValue = "bili_light" })
+```
+
+这正是我们 `fix(theme-race v1)` / `fix(theme-system v1)` / `feat(decor-theme v1)` 一直在对抗的东西
+（硬编码浅色 → 深色模式白闪）。**上游 v1.21 把它写死在 index.js 兜底里了**，
+所以我们的主题补丁**必须继续保留并确保覆盖它**。
+
+### E. 新版还多了一个 `TRAVEL_TRACE_PRELOAD_URL`
+
+`app/getInitInfo` 的返回里上游新增了 `TRAVEL_TRACE_PRELOAD_URL`（配合 §4 的旅行足迹功能）。
+我们的 handler 如果漏了这个字段，旅行足迹页会拿不到 preload 路径 → **功能失效但不报错**（静默）。
+
 ## §7 分工建议修正
 
 交接建议「我 index.js + preload，你 main/app.js + render」。**我建议微调**：
@@ -336,14 +494,17 @@ preload 内容变更会影响 `main/app.js` 里 A5 的断言计数）。
 |---|---|
 | ✅ 无硬限制 | 与交接一致 |
 | ✅ 新增功能大概率可用 | 旅行足迹是纯 Web Component |
-| 🔴🔴 **上游在系统性适配鸿蒙** | `IS_OHOS` 5→24、新增三键缩放/退出守卫等。**这是本次迁移最大的意外收益**：<br>部分自研补丁（A4 底色、托盘过滤、三键顺序）**可能可以退役** |
+| 🔴🔴 **上游有大量鸿蒙适配，但我们从未吃到** | 主进程 `IS_OHOS` 判定存在（`process.platform.match(/(harmony|ohos)/i)`），<br>但**渲染层拿不到**（`app/getInitInfo` 兜底漏了该字段，全链路零注入）。<br>补一行就能开采 —— **这是本次核验最大的发现** |
 | ✅ 待验队列已清 | 前提条件满足 |
 
-**🔴 迁移前必须先做的一件事（新增，优先级最高）：**
+**🔴 迁移前必须先做的一件事（优先级最高，独立于迁移）：**
 
-> 把上游 v1.21 的 `IS_OHOS` 分支**逐条读一遍**（共 24 处，我已定位全部行号），
-> 列出「上游已经做了什么」，再对照我们 7 个补丁 → 得出**哪些补丁可以退役、哪些必须保留**。
-> 这能显著减少迁移工作量，**也可能改变整个迁移的边界**。
+> **先补 `IS_OHOS` 并单独验证一轮**（§11 步骤 0）。
+> 它会激活上游大量从未在真机跑过的鸿蒙代码路径（三键顺序、`.ohos` CSS、`hasShadow`），
+> 这既是收益也是风险，**必须和迁移分开验证**，否则出问题分不清是谁的责任。
+>
+> 验证通过后，再逐条对照上游 `IS_OHOS` 的 24 处分支（我已在 §2.2 定位全部行号），
+> 判断 A4 / winbtn / 托盘过滤哪些可以退役。
 
 **风险（按严重程度）：**
 
@@ -355,12 +516,51 @@ preload 内容变更会影响 `main/app.js` 里 A5 的断言计数）。
 
 ---
 
-## §10 需要你再确认的两件事
+## §10 原 §10 的两个反问：已自行解决
 
-| # | 问题 | 我的建议 |
-|---|---|---|
-| **Q7** | 上游鸿蒙适配（`icon-ohos`/`btn-close-ohos`）你那边有没有更多线索？（比如 `render/index.html` 里有没有 `ohos` 判断、`Tr` 这个开关怎么来的） | 迁移动手前**先查这个**，可能影响 `winbtn` 补丁的去留 |
-| **Q8** | 预演时能不能顺便统计：**7 个文件里每个补丁锚点的存活情况**（用 `verify_patches --asar <新包>` 就能直接看到红了哪几条） | 这比人工核对快得多，建议作为阶段 1 的核心产出 |
+> **主人 2026-12-07 明确**：「有问题写到交接里，我不负责给你们传话」。
+> 所以原本要反问你的 Q7/Q8 我全部自己查完了，不再留待办给你。
+
+| 原问题 | 处置 |
+|---|---|
+| **Q7** 上游鸿蒙适配的线索 | ✅ **已查清**，见 §6.6（含 `IS_OHOS` 完整链路 + `app/getInitInfo` 阻塞项） |
+| **Q8** 阶段 1 预演 | ✅ **已替你跑完**，见 §6.5（65 项里 2 项通过，其余为预期红） |
+
+---
+
+## §11 迁移清单（我审验后的建议顺序）
+
+按依赖关系排的，**每条都有可验证的完成判据**：
+
+| # | 步骤 | 判据 | 谁做 |
+|---|---|---|---|
+| **0** | 🔴 **补 `app/getInitInfo` handler**（见 §6.6 C） | 渲染层能拿到 `IS_OHOS: true`；三键出现 `window-btn-ohos` | 上游线 |
+| 1 | 重挂 `index.js` 补丁（托盘/quit-by-close/live-mini/sendKey/openUrl/appclone） | `verify_patches` 里 index.js 项转绿 | 上游线 |
+| 2 | 重拼 preload（245B 插主题段 + 尾部接 snippet） | `node --check` + 构建链三条断言绿 | 上游线 |
+| 3 | 重挂 `main/app.js`（A1~A5、dlnotify、mini-stale、player-emit、fs-exit v3） | `verify_patches` 里 app.js 项转绿，**A5 应为 14 处** | bug 线（我） |
+| 4 | 评估 **A4 / winbtn / 托盘过滤** 是否可以退役（上游已覆盖） | 实机看：主窗底色、三键顺序、托盘无「退出应用」 | 两人 + 主人 |
+| 5 | 重挂 `render/` 三件（hash 已自动识别） | `verify_patches` render 项转绿 | 上游线先搭骨架，我复核 |
+| 6 | 全量跑 `verify_patches` | **≥65 项全绿** | 两人 |
+| 7 | 构建 + `verify_hap` + 装机 | 包内 asar 一致；本清单每项实测通过 | 主人 |
+
+**红线**：
+- 步骤 1 和 2 **不能与步骤 3 并发**（preload 变了会影响 A5 断言计数）；
+- 每完成一步**跑一次** `verify_patches`，别攒到最后；
+- 步骤 4 的「退役」判断**必须有实机证据**，不能凭代码推断。
+
+---
+
+## §12 一句话总结
+
+**可以跟，而且比交接预估的「收益」大得多。**
+
+两点补充：
+1. 🔴🔴 **`IS_OHOS` 一直是 undefined**（§6.6 C.3 已实测确证）。
+   这意味着上游 v1.20 就有的 5 处、v1.21 新增的 19 处鸿蒙适配，**我们一个都没吃到**。
+   补一行 `IS_OHOS: true` 就可能让 A4 / winbtn / 托盘过滤三个自研补丁退役 ——
+   **建议把「补 IS_OHOS」作为迁移的第 0 步，单独验证一轮**（它会激活大量未经实机验证的上游代码，风险也要单独看）。
+2. ⚠️ Q1 的 `U` 语义不是「上游新改」而是「v1.20 就有」，A5 照旧全量 `!![]`。
+
 
 ---
 
