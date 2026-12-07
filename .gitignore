@@ -10,10 +10,10 @@ codes/bilibili-electron-HarmonyOS/.bitfun/
 /resources/
 /logs/
 /tools/backups/
-/.workbuddy/tmp/
-/.workbuddy/skills/
-/.workbuddy/memory/_backup/
-/.workbuddy/memory/_archive/
+
+# ⛔ .workbuddy 已废弃（2026-12-07）：WorkBuddy 的私有目录，已整体删除。
+#   记忆/技能内容已迁入 docs/reference 与 docs/history。
+#   历史忽略规则保留在此仅作说明，路径已不存在。
 
 # Python 缓存（内嵌 CPython 跑 tools/*.py 会生成）
 __pycache__/

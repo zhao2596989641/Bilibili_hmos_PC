@@ -66,7 +66,7 @@
 | asar 内 package.json | `1.21.0` |
 | `.appkey` | **变了**：`7fa01880…` → `f0a6c709e12b3064c5ab08b6a479ae6b.094b12fa484f206364` |
 
-> 解包位置：`.workbuddy/tmp/v1212/app/app.asar`（未纳入 git，已在 .gitignore 的 tmp 下）
+> 解包位置：**`resources/upstream-asar/v1.21.0-2-app.asar`**（2026-12-07 从 tmp 迁来，`resources/` 已 gitignore）
 
 ---
 
@@ -256,7 +256,7 @@ header 在 245B 处：  ===== feat(theme): 播放窗颜色设置 + 播放窗右�
 ### 5.5 工具实测：新原包跑 `verify_patches` 的真实结果
 
 ```bash
-python3 tools/verify_patches.py --asar .workbuddy/tmp/v1212/app/app.asar
+python3 tools/verify_patches.py --asar resources/upstream-asar/v1.21.0-2-app.asar
 ```
 
 | 结果 | 数量 |
@@ -384,12 +384,12 @@ cd /storage/Users/currentUser/Documents/codes/bilibili_hmos
 curl -s "https://api.github.com/repos/msojocs/bilibili-linux/releases?per_page=10" \
   | grep -o '"tag_name":"[^"]*"'
 
-# 2. 下载 + 校验
-cd .workbuddy/tmp/v1212
+# 2. 下载 + 校验（若 resources/upstream-asar/v1.21.0-2-app.asar 已存在，可跳过这步）
+cd resources/upstream-asar
 curl -L -o bili-asar-1212.tar.gz \
   "https://github.com/msojocs/bilibili-linux/releases/download/v1.21.0-2/bilibili-asar-v1.21.0-2.tar.gz"
 sha256sum bili-asar-1212.tar.gz   # 期望 f2f23eb4f8aa975d0c10b135a25aec4ecf9629ebf1072640574d502a5c76bd4e
-tar -xzf bili-asar-1212.tar.gz
+tar -xzf bili-asar-1212.tar.gz    # 解出 app/app.asar，可直接改名为 v1.21.0-2-app.asar
 
 # 3. 只读对比（本次评估用的就是这个）
 python3 -c "
@@ -398,7 +398,7 @@ import patch_asar as pa
 def fl(p):
     raw,hdr,ds = pa.parse_asar(p)
     return {path.lstrip('/'):(int(n['offset']),int(n['size'])) for path,n in pa.collect_files(hdr)}
-new=fl('.workbuddy/tmp/v1212/app/app.asar'); old=fl('.workbuddy/tmp/asar_1203/app/app.asar')
+new=fl('resources/upstream-asar/v1.21.0-2-app.asar'); old=fl('resources/upstream-asar/v1.20.0-3-app.asar')
 print('新增',len(set(new)-set(old)),'删除',len(set(old)-set(new)))
 "
 ```

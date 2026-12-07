@@ -41,6 +41,10 @@
 | 12-06 23:0x | 上游跟进 | **diag** | 识别上游 **2 个新功能**：UP主旅行足迹地图（`travel-trace-map`，加密 15KB）、页面缩放提示（`PageScaleTip`） | 评估报告 §4 | 无 |
 | 12-06 23:0x | 上游跟进 | **diag** | 用 `verify_patches --asar` 实测新原包：62 项失败 / 2 项通过（**预期**，新原包本就没我们补丁）；工具自动识别新 hash 正常 | 评估报告 §5.5 | 无 |
 | 12-06 23:0x | 上游跟进 | docs | 产出**完整迁移评估报告**；UPSTREAM / STATUS / TASKS 同步；**未改任何代码、未换包** | `sessions/2026-12-06-upstream-migration-assessment.md` | 无 |
+| 12-07 12:2x | 上游跟进 | **docs** | **废弃并删除 `.workbuddy/`（3.0GB）**：memory 内容已迁 docs，`skills/` 是通用模板（零项目特有）故不留，`tmp/` 里两个上游原包移至 `resources/upstream-asar/` | `.gitignore` 规则同步清理 | 无 |
+| 12-07 12:2x | 上游跟进 | docs | 归档唯一有价值的历史文件：`_archive/2026-11/2026-11-05-full.md`（70KB 完整版迁移记录）→ `docs/history/full/`，md5 校验一致 | `docs/history/full/README.md` | 无 |
+| 12-07 12:2x | 上游跟进 | **diag** | **逐补丁判定 v1.21.0-2 可迁移性**：7 个补丁**全部可重挂**，未发现鸿蒙硬限制。关键数据：preload 公共前缀 245B / 公共后缀 726B（snippet 拼接点存活）；`main/app.js` 全部核心 API 存活 | 交接文档 §3 | 无 |
+| 12-07 12:2x | 上游跟进 | docs | 产出**给 bug 线的迁移交接**：分工方案 + 6 个待核验问题 + 阶段划分（先你核验→我再预演→两人分头迁移） | `sessions/2026-12-07-upstream-migration-handoff.md` | 无 |
 
 ## 2026-12-05 ~ 12-06 · bug 修复对话
 
