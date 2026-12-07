@@ -119,6 +119,17 @@
 | 12-07 11:1x | bug 修复 | verify | 新增 `tools/_test_guardv15.js` 逻辑单测 6 项全过（含慢网/有帧不误伤、延迟 7s 能开火） | `tools/_test_guardv15.js` | 无 |
 | 12-07 11:2x | bug 修复 | build | HAP 315,100,705B / 440 条目 / 无 .bak；`verify_hap` 与 `verify_patches` 均通过 | `docs/STATUS.md` §一 | `89a43971` |
 
+### 2026-12-07 · bug 修复对话（续）
+
+| 时间 | 线 | 类型 | 做了什么 | 指针 | asar |
+|---|---|---|---|---|---|
+| 12-07 12:50 | bug 修复 | verify | 核验上游线交接的 6 个问题（只读实证，未改码）：Q1 计数 17/14 ✅、Q3 的 245B/726B ✅、Q4 旅行足迹纯 WebComponent ✅、Q5 ArkTS 零硬编码 ✅ | [`sessions/2026-12-07-upstream-handoff-reply.md`](sessions/2026-12-07-upstream-handoff-reply.md) | 无 |
+| 12-07 13:0x | bug 修复 | diag | 🔴🔴 **交接漏掉的重大发现**：上游 v1.21 **系统性适配鸿蒙**——`IS_OHOS` 5→24 处，新增 `scaleTrafficLight`(三键位置缩放,9)/`bossHideGuardUntil`(3)/`tray-request-quit`(3)/`hasShadow`(3→13)。与我们的 A4、winbtn、托盘补丁**直接重叠** | 同上 §2.2 | 无 |
+| 12-07 13:0x | bug 修复 | diag | 🔴 **修正交接误判**：交接称「`getCommonWebPreference` 是上游新改的带参函数」→ 实测 **v1.20 就已有 `U`**，v1.21 只是把默认值写成 `(U = ![])` 并交换了明文/混淆位置。**A5 照旧全量 `!![]` 即可** | 同上 §1.2 | 无 |
+| 12-07 13:1x | bug 修复 | diag | 跑阶段 1 预演（回答 Q8）：`verify_patches --asar 新原包` → 65 项里**仅 2 项通过**（APP_HASH_CODE 上游自带、媒体桥 S2），其余为预期红；构建链两项为**假红**（拿新裸 preload 比我们的 header） | 同上 §6.5 | 无 |
+| 12-07 13:1x | bug 修复 | diag | 补充交接未提的 3 件事：`media-bridge-snippet.js` **不在 asar 内**（仅磁盘）；`render/` hash 全洗牌需同步改 index.html；上游 `bili-inject.js` 38,844→30,010B | 同上 §8 | 无 |
+| 12-07 13:2x | bug 修复 | docs | 回执写毕，结论：**可以跟**，但建议迁移前先做「上游 IS_OHOS 分支逐条对照」，可能让部分补丁退役 | 同上 §9/§10 | 无 |
+
 ---
 
 ## 维护约定
