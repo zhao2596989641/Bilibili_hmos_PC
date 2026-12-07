@@ -107,6 +107,39 @@ node /storage/Users/currentUser/.deveco/bin/devecocli build --product default --
 
 # 三、asar / 补丁操作
 
+## 3.0 🔴 上游迁移三条硬教训（2026-12-07 v1.21 迁移实测）
+
+### ① `merge3.py` 对 `main/app.js` **完全不可用**
+
+```
+现象：15 处 MISS，5 个补丁标记全部丢失
+根因：app.js 是 814,130 字符 / 只有 10 行。merge3 靠"按 ;{}> 和换行切伪行"，
+      这种形态下上下文窗口（K=14）完全失效，整个文件被当成 1 个大块。
+```
+
+**⇒ `main/app.js` 必须手工逐段重落**，不能用三方合并。
+这就是 11-27 那次静默丢 5 个补丁的同一个坑。
+
+**防呆**：不看 MISS 数，看**每个补丁标记的出现次数**（`grep -c 'fix(xxx)'`）。
+
+### ② 提取补丁块必须包含 `catch`
+
+只截 `try{...}` 会丢后面的 `catch(e){}` ⇒ `SyntaxError: Missing catch or finally after try`。
+
+**正确做法**：配平 `}` 后**向后看是否紧跟 `catch`/`finally`**，一并纳入。
+
+### ③ 注释里别照抄被断言的代码原文
+
+退役注释里写 `slice(0,renderLimit)`，会被 `verify_patches` 当成真实代码匹配到，
+导致"明明已移除却断言通过/失败"的误判。
+
+### ④ `patch_asar.py` 只能替换、不能新增
+
+上游版本升级时 render 的 hash 文件名会变 ⇒ 是新文件，`patch_asar.py` 报 `KeyError`。
+需要另写能新增文件的脚本（2026-12-07 临时版在 `/tmp/mig121/asar_add.py`，
+待并入 `tools/`）。asar 格式见 `tools/patch_asar.py` 头注释。
+
+
 ## 3.1 七个补丁文件
 
 | # | 文件 | 补什么 |

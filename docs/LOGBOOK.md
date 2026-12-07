@@ -53,6 +53,13 @@
 | 12-07 14:5x | 上游跟进 | **feat** | **`feat(is-ohos v1)`（迁移第 0 步）**：根 `index.js` 兜底 handler 补 `IS_OHOS:!0` + `IS_LINUX:!1` + `platform:"ohos"`（+10B）。⚠️ 实测当前包渲染层 **0 处 ohos 分支** → 改动近零影响；迁 v1.21 后 23 处分支激活，**须单独验证** | `tools/verify_patches.py` +1 断言 | `0ef26f05` (66/66) |
 | 12-07 14:5x | 上游跟进 | build | HAP 315,100,685B / 440 条目 / 0 个 `.bak`（备份已移出构建源）；`verify_hap` ✅ 一致 | `electron-default-signed.hap` | — |
 | 12-07 14:5x | 上游跟进 | docs | STATUS 基线推到 `0ef26f05`/66 项；待验表加第 0 步；bug 线回执核验结论同步 | `docs/STATUS.md` | — |
+| 12-07 23:0x–23:5x | 上游跟进 | **migrate** | 🎉 **上游 v1.21.0-2 迁移完成**（前端 1.20.0.5175 → 1.21.0.5282）：7 个补丁载体全部重落、**0 丢失**，asar `0ef26f05` → **`278f14ef`**（79,226,226B / 7,842 文件），verify **66/66** | `sessions/2026-12-07-migration-done.md` | `278f14ef` |
+| 12-07 23:0x | 上游跟进 | migrate | `main/app.js` 手工逐段重落 **16 处**（11 个有标记 + A1~A5 无标记）——实测 `merge3` 对这个 814KB/10行 文件完全失效（15 MISS、5 标记全丢） | 同上 §4.1 | — |
+| 12-07 23:0x | 上游跟进 | migrate | `preload` 结构重建：新上游 35,121 + 我方主题段 23,975 + snippet 120,733 = **179,953B**；`tools/preload_header.bin` 61,267→**59,220B** | 同上 §3.4 | — |
+| 12-07 23:0x | 上游跟进 | migrate | 三个补丁**改为只留标记**（上游已实现同款）：`winbtn`（IS_OHOS 分支排序）、`renderLimit`（上游移除懒渲染） | 同上 §3.1 | — |
+| 12-07 23:0x | 上游跟进 | **fix** | 发现并修复上游 bug：`IS_OHOS` 分支的 `backgroundColor: a0 ? ...` 中 **`a0` 是类名恒真**⇒ 浅色主题会返回深底；我方 `fix(resize-flash)` 追加动态取色覆盖 | 同上 §3.2 | — |
+| 12-07 23:4x | 上游跟进 | build | HAP **317,924,613B / 443 条目 / 0 .bak**，`verify_hap` ✅ 一致；**版本号 1.20.0.2101 → 1.21.0.2101**（主人令改） | — | — |
+| 12-07 23:5x | 上游跟进 | docs | 更新 `verify_patches.py` 三处断言（A1 语义化 / A2 计数 1→2 / renderlimit 退役分支） | 同上 §5 | — |
 | 12-07 20:0x | 上游跟进 | **diag** | 分析 12-07 两份日志（110610 旧版 894 行 / 151437 新版 13.1 万行 + render 78MB）：① ✅ **第 0 步实机通过**（`emit app/getInitInfo`×7、主题/三键未被覆盖）② ✅ **「播放页变小窗」是官方功能**（`isMiniPlayerMode`+`setMiniPlayerBtnsVisible`，608x570 仅 6 秒内 5 次）③ ✅ **卡顿自愈闭环有效**（解码器僵死 94 次/13 簇，真卡死仅 5 次且全部被 guard 同秒救回：nudge→fired→seek_restore）④ 🔴 **观测口径修正**：解码器报错 ≠ 用户卡顿 | `sessions/2026-12-07-log-analysis.md` | 无 |
 
 ## 2026-12-05 ~ 12-06 · bug 修复对话

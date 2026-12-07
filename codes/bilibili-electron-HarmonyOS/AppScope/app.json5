@@ -2,8 +2,10 @@
   "app": {
     "bundleName": "com.bilibili.ohos_electron",
     "vendor": "bilibili",
-    "versionCode": 102002101,
-    "versionName": "1.20.0.2101",
+    // 2026-12-07 主人下令：上游迁移 v1.20.0-3 → v1.21.0-2（前端 1.20.0.5175 → 1.21.0.5282）
+    // 前三段跟上游 1.21.0，自编译段保持 2101
+    "versionCode": 102102101,
+    "versionName": "1.21.0.2101",
     "icon": "$media:app_layered_image",
     "label": "$string:app_name",
     "configuration": "$profile:configuration",

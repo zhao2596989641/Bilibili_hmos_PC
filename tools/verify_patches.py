@@ -143,14 +143,19 @@ def build_spec(asar):
         return ok, ('已注入' if ok else '缺 IS_OHOS:!0 或 platform:"ohos"')
 
     def a1():
-        """A1：下载路径优先 downloads（downloads 必须在 videos 之前被 try）。"""
+        """A1：下载路径优先 downloads（downloads 必须在 videos 之前被 try）。
+
+        2026-12-07 v1.21 迁移：上游把初始化改写为
+          try { const n = app.getPath("downloads"); ... } catch { try { ... videos ... } }
+        旧断言的 `else eX = ...` 形态已不存在，改为「downloads 出现在 videos 之前」的语义判据。
+        """
         t = asar.text(f_app)
-        m = re.search(r'else eX = dp\["app"\]\["getPath"\]\("(\w+)"\);', t)
-        if not m:
-            return False, '未找到 A1 判定语句'
-        later = t.find('getPath"]("videos")', m.end())
-        ok = m.group(1) == 'downloads' and later > m.end()
-        return ok, f'首选={m.group(1)}（期望 downloads）'
+        p_dl = t.find('getPath"]("downloads")')
+        p_vd = t.find('getPath"]("videos")')
+        if p_dl < 0:
+            return False, '未找到 downloads 判定'
+        ok = p_vd < 0 or p_dl < p_vd
+        return ok, f'downloads@{p_dl} videos@{p_vd}（期望 downloads 在前）'
 
     def a5():
         """A5：所有 getCommonWebPreference 调用都挂 (!![])；不得残留无参调用。"""
@@ -199,6 +204,12 @@ def build_spec(asar):
         # 「≥5 处 + 懒渲染切片在 + 兜底标记在」——删掉 renderLimit 仍会红，
         # 但允许合法增量，不必每次改补丁都回来改数字。
         has_fix = 'fix(renderlimit v1)' in t
+        # 2026-12-07 v1.21 迁移：上游已移除列表懒渲染（renderLimit 常量与
+        # slice(0,renderLimit) 全部消失，改为 videoList 全量渲染），"当前集被切掉"
+        # 的根因不复存在。此时只要求「已记录退役标记」即可，不再要求切片存在。
+        retired = has_fix and c <= 1 and not has_slice   # c=0：标记注释改措辞后不含该词；c=1：只剩标记
+        if retired:
+            return True, '已退役（上游移除懒渲染，仅保留标记）'
         ok = c >= 5 and has_slice and has_fix
         return ok, (f'{c} 处（期望≥5），slice={"有" if has_slice else "无"}，'
                     f'兜底={"有" if has_fix else "无"}')
@@ -229,7 +240,8 @@ def build_spec(asar):
     return [
         # ---- 主进程 main/app.js ----
         ('main/app.js', 'A1 下载路径 downloads 优先', f_app, a1, ''),
-        ('main/app.js', 'A2 下载目录名 ohos', f_app, exact(f_app, 'com.bilibili.ohos_electron', 1), ''),
+        # 2026-12-07 v1.21 迁移：A1 改为 downloads→videos 两级回退，两处目录名都要带后缀，故期望 2。
+        ('main/app.js', 'A2 下载目录名 ohos', f_app, exact(f_app, 'com.bilibili.ohos_electron', 2), ''),
         ('main/app.js', 'A3 window-all-closed 兜底', f_app, a3, ''),
         ('main/app.js', 'A4 主窗 backgroundColor', f_app, cnt(f_app, 'fix(resize-flash)'), 'resize 白闪'),
         ('main/app.js', 'A5 preload 全量挂载', f_app, a5, ''),
