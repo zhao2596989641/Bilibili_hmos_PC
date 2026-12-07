@@ -289,6 +289,12 @@ def build_spec(asar):
         # 2026-12-06 验收发现：guardMaxPos<5 挡死了"起播即卡"场景（36 次恢复里 12 次）
         ('preload', 'guard v14 起播卡顿放行', f_pre, cnt(f_pre, 'fix(guard v14, 2026-12-06)'),
          '起播(pos<5)也救：要求 buffered 覆盖 + rs<=2 + 冻结>=8s，防慢网误伤'),
+        # 2026-12-07 验收发现 v14 起播分支"只检查不动作"，控制流仍被主路径挡掉
+        ('preload', 'guard v15 起播独立处理路径', f_pre, cnt(f_pre, 'fix(guard v15, 2026-12-07): 起播卡顿走'),
+         '起播分支直接 nudge 并 return；nudge 无效 15s 后升级 reload'),
+        ('preload', 'guard v15 warm-show 延迟显示', f_pre, cnt(f_pre, 'wsProbeLeft = 20'),
+         '托盘重启时裸页创建与显示相隔数秒，探测预算 5→20、间隔 1s→3s'),
+
 
 
         ('main/app.js', 'close-owner 去重句柄', f_app, cnt(f_app, '__closeWd'), '连点只挂一个看门狗'),

@@ -99,6 +99,18 @@
 | 视觉 | 11-08 | 灰白加载罩屏蔽 |
 | 分身/广告 | 11-09~11 | 应用分身、首页广告屏蔽 v2 |
 
+## 2026-12-07 · bug 修复对话
+
+| 时间 | 线 | 类型 | 做了什么 | 指针 | asar |
+|---|---|---|---|---|---|
+| 12-07 10:50 | bug 修复 | diag | 分析 `export-20261207-104140`（174,051 行应用 + 94MB render 日志，覆盖 12-06 15:29→12-07 10:41） | 本表下行 | 无 |
+| 12-07 11:0x | bug 修复 | diag | **O-01 被实证**：`DequeueOutput failed` 在 app 日志 0 次、**render 日志 102 次**，精确命中 16:13 卡顿时段 | `REPORT-THREE-2026-12-07.md` §1修正 | 无 |
+| 12-07 11:0x | bug 修复 | diag | **重大修正**：16:13「播放不出来」真因是 `WiseplayDRM` 解码器僵死；**重载后 4 秒内又僵死**（16:13:34），"重载=唯一解"需重审 | 同上 §6/§7 | 无 |
+| 12-07 11:0x | bug 修复 | diag | 10:41 白屏 = 裸页（`player-create: params=null`、`psnap title=undefined&n=527`），render 日志 0 次解码器错误 ⇒ 与解码器无关 | 同上 线索② | 无 |
+| 12-07 11:1x | bug 修复 | fix | `fix(guard v15)`：起播卡顿走独立路径（满足即 nudge+return，无效 15s 升 reload）；warm-show 预算 5→20 / 间隔 1s→3s / 确认 2→1 | `REPORT-THREE-2026-12-07.md` §3 | `89a43971` / 65-65 |
+| 12-07 11:1x | bug 修复 | verify | 新增 `tools/_test_guardv15.js` 逻辑单测 6 项全过（含慢网/有帧不误伤、延迟 7s 能开火） | `tools/_test_guardv15.js` | 无 |
+| 12-07 11:2x | bug 修复 | build | HAP 315,100,705B / 440 条目 / 无 .bak；`verify_hap` 与 `verify_patches` 均通过 | `docs/STATUS.md` §一 | `89a43971` |
+
 ---
 
 ## 维护约定

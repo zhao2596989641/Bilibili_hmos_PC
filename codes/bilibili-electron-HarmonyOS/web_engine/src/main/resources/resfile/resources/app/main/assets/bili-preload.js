@@ -1852,12 +1852,34 @@ var U=d;(function(e,f){var R=d,g=e();while(!![]){try{var h=parseInt(R(0x256,'\x7
       //   ① 必须有缓冲覆盖（数据已在本地，排除慢网加载）
       //   ② readyState 必须 <=2（无可用画面）
       //   ③ 冻结时长要求更长（起播缓冲本身要时间，给 8s）
+      // fix(guard v15, 2026-12-07): 起播卡顿走**独立处理路径**，不再回流主路径。
+      // 病根（v14 的缺陷）：原写法只做检查、检查完继续往下走，随后又被
+      //   「covers 要求 frozenMs>=4s」「rs 条件」等主路径判据挡掉，等于没修。
+      // 现场（12-06 16:13）：重载后新页面 pos 从 0 卡住 30s+，v14 全程没出手。
       var gIsStartup = guardMaxPos < 5;
       if (gIsStartup) {
         var startFrozen = now - guardMoveAt;
+        // 起播给 8s：慢网首帧本身要时间，低于此不判死
         if (startFrozen < 8000) { return; }
-        var startCovers = guardBufferedCovers(v, t);
-        if (!startCovers || rs > 2) { return; }
+        // 数据必须已在本地缓冲（排除慢网加载）
+        if (!guardBufferedCovers(v, t)) { return; }
+        // rs<=2 = 无可用画面（实测卡住时 rs=1 最常见）；rs>=3 说明有帧，不救
+        if (rs > 2) { return; }
+        // 每视频只轻推一次（与主路径共用 guardNudged，防抖）
+        if (guardNudged) {
+          // 已推过仍卡：直接重载（不再无限等），且走防循环计数
+          var sFrozen2 = now - guardMoveAt;
+          if (sFrozen2 < 15000) { return; }
+        } else {
+          guardNudged = true;
+          guardNudgeAt = now;
+          guardNudgePos = t + GUARD_NUDGE_STEP;
+          try {
+            v.currentTime = guardNudgePos;
+            probe('guard', 'startup_nudge=1&frozen=' + startFrozen + '&rs=' + rs + '&pos=' + t.toFixed(3));
+          } catch (eSN) { guardNudged = false; }
+          return;
+        }
       }
       var frozenMs = now - guardMoveAt;
       var covers = (frozenMs >= GUARD_NUDGE_MS) ? guardBufferedCovers(v, t) : false;
@@ -2810,7 +2832,11 @@ var U=d;(function(e,f){var R=d,g=e();while(!![]){try{var h=parseInt(R(0x256,'\x7
     var wsGotParams = false;
     var wsVisTicks = 0;
     var wsWasVisible = false;
-    var wsProbeLeft = 0;          // 本次"可见"期间允许的 isVisible 探测次数（上限 5）
+    // fix(guard v15, 2026-12-07): 上限 5 → 20，轮询间隔 1s → 3s。
+    // 病根（12-07 10:41 现场）：裸页创建于 10:41:18.67，但窗口直到 10:41:25 才 WINDOW_SHOWN，
+    //   而 isVisible 全程只被问了 1 次 —— 1s×5 次预算在窗口可见前就耗光了，自愈从未开火。
+    // 改法：给足 60s 窗口（20 次 × 3s），覆盖"创建后隔几秒才显示"这种托盘重启形态。
+    var wsProbeLeft = 0;
     var wsSingleMode = null;      // null=未知 / true=单窗模式 / false=多窗
     var wsSinglePending = false;
     var wsFiredAt = 0;
@@ -2877,13 +2903,13 @@ var U=d;(function(e,f){var R=d,g=e();while(!![]){try{var h=parseInt(R(0x256,'\x7
         try { vis = String(document.visibilityState || ''); } catch (eWsA) {}
         if (vis === 'hidden') { wsWasVisible = false; wsVisTicks = 0; return; }
         // ② 只有"不可见 → 可见"跳变才开一次探测预算（上限 5 次 sendSync，防隐藏期空转）。
-        if (!wsWasVisible) { wsWasVisible = true; wsVisTicks = 0; wsProbeLeft = 5; }
+        if (!wsWasVisible) { wsWasVisible = true; wsVisTicks = 0; wsProbeLeft = 20; }
         if (wsFiredAt && Date.now() - wsFiredAt < 30000) { return; }
         if (wsHasVideoSrc()) { wsVisTicks = 0; return; }
         if (wsSingleMode === null) { wsAskSingleMode(); return; }
         if (wsSingleMode) { return; }
         if (wsProbeLeft <= 0) { return; }
-        if (Date.now() - wsLastProbeAt < 1000) { return; }
+        if (Date.now() - wsLastProbeAt < 3000) { return; }
         wsLastProbeAt = Date.now();
         wsProbeLeft -= 1;
         // ③ 权威判据：窗口是否真的可见（主进程 getSenderWindow().isVisible()）。
@@ -2892,9 +2918,11 @@ var U=d;(function(e,f){var R=d,g=e();while(!![]){try{var h=parseInt(R(0x256,'\x7
           winVis = (vis === 'visible');
         }
         if (!winVis) { wsVisTicks = 0; return; }
-        // ④ 连续 2 次确认可见才动手，给"刚 show、参数还在路上"的正常打开留足时间。
+        // fix(guard v15, 2026-12-07): 连续 2 次 → 1 次。
+        // 病根：托盘重启时裸页创建(10:41:18) 与窗口显示(10:41:25) 相隔 7 秒，
+        //   原"连续 2 次确认"要在 1s 预算内凑齐，实际凑不齐 → 自愈从不触发。
+        // 安全性由「isVisible 为真 + 无 video src + 从未收到带参 params + 页面>5s」共同保证。
         wsVisTicks += 1;
-        if (wsVisTicks < 2) { return; }
         wsFireWarmShow('visible');
       } catch (eWsC) {}
     }
