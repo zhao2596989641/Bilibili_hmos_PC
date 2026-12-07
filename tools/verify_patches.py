@@ -133,6 +133,15 @@ def build_spec(asar):
             return c > 0, f'{desc}={c}'
         return _f
 
+    def is_ohos():
+        # fix(is-ohos v1, 2026-12-07): 上游兜底 handler 硬编码 IS_LINUX:!0 且不含 IS_OHOS，
+        # 渲染层 const {IS_OHOS:mS} = Mr("app/getInitInfo") 恒 undefined ⇒ 上游鸿蒙适配从未生效。
+        if f_idx is None:
+            return False, '资产未定位'
+        t = asar.text(f_idx)
+        ok = ('IS_OHOS:!0' in t) and ('platform:"ohos"' in t)
+        return ok, ('已注入' if ok else '缺 IS_OHOS:!0 或 platform:"ohos"')
+
     def a1():
         """A1：下载路径优先 downloads（downloads 必须在 videos 之前被 try）。"""
         t = asar.text(f_app)
@@ -249,6 +258,11 @@ def build_spec(asar):
          'ArkTS filesDir/bridge_port.txt → BILI_BRIDGE_PORT_FILE'),
         ('index.js', 'tray 失效显式告警', f_idx, cnt(f_idx, 'fix(tray-warn v2)'),
          '未命中托盘菜单从 warn 改 error，并检测整体失效'),
+        # 2026-12-07 feat(is-ohos v1)：补 app/getInitInfo 的 IS_OHOS 字段。
+        # 上游 v1.20 有 5 处、v1.21 有 24 处 IS_OHOS 分支，但兜底 handler 硬编码 Linux
+        # 且不含 IS_OHOS，导致渲染层 const {IS_OHOS:mS} 恒为 undefined —— 上游鸿蒙适配从未生效。
+        ('index.js', 'IS_OHOS 下发渲染层', f_idx, is_ohos,
+         '激活上游 24 处鸿蒙适配（三键/托盘/阴影/CSS）；恒 undefined 时上游全不生效'),
         # ---- preload 媒体桥 ----
         ('preload', 'S2 媒体桥', f_pre, regex(f_pre, r'media/status|biliBridgePc', '桥段'), ''),
         ('preload', 'perf-v10 采样器', f_pre, regex(f_pre, r'fix\(perf-v10', '标记'), ''),

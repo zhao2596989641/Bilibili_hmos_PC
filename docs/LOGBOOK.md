@@ -49,6 +49,10 @@
 | 12-07 12:4x | 上游跟进 | **verify** | 主人实机反馈：应用分身**下载目录 + 软件内设置均正常**（userData 路径未逐项确认）；renderLimit、托盘 pixelmap **体感无问题** → 两项降级 | `docs/STATUS.md` §三 | 无 |
 | 12-07 12:4x | 上游跟进 | docs | 根目录 6 份 `REPORT-*.md` 收进 `share/reports/` + 建索引；批量修正 20 处引用，**死链清零** | `share/reports/README.md` | 无 |
 | 12-07 12:4x | 上游跟进 | docs | PLAYBOOK 新增 §5.0.5「应用分身 userData 在哪看」（三种查法 + 判定标准），备主人以后核对 | `docs/PLAYBOOK.md` §5.0.5 | 无 |
+| 12-07 14:4x | 上游跟进 | **diag** | **复核 bug 线回执**：① Q1 语义我判断有误——v1.20 就有 `(U=![])` 参数、`bili-preload.js` 全混淆，v1.21 只是把明文/混淆对调，**A5 照旧全量 `!![]`** ✅ ② 🔴 **IS_OHOS 发现属实**：三版兜底 handler 均无 IS_OHOS、全链路零注入、渲染层 `const{IS_OHOS:mS}=Mr("app/getInitInfo")` 恒 undefined（`b2 as Tr` 导入链实测确认）③ 上游托盘 `IS_OHOS?[]:[退出应用]` 分支实测存在（从未生效）④ ArkTS 无 appkey 硬编码 ✅ | `docs/sessions/2026-12-07-upstream-handoff-reply.md` | 无 |
+| 12-07 14:5x | 上游跟进 | **feat** | **`feat(is-ohos v1)`（迁移第 0 步）**：根 `index.js` 兜底 handler 补 `IS_OHOS:!0` + `IS_LINUX:!1` + `platform:"ohos"`（+10B）。⚠️ 实测当前包渲染层 **0 处 ohos 分支** → 改动近零影响；迁 v1.21 后 23 处分支激活，**须单独验证** | `tools/verify_patches.py` +1 断言 | `0ef26f05` (66/66) |
+| 12-07 14:5x | 上游跟进 | build | HAP 315,100,685B / 440 条目 / 0 个 `.bak`（备份已移出构建源）；`verify_hap` ✅ 一致 | `electron-default-signed.hap` | — |
+| 12-07 14:5x | 上游跟进 | docs | STATUS 基线推到 `0ef26f05`/66 项；待验表加第 0 步；bug 线回执核验结论同步 | `docs/STATUS.md` | — |
 
 ## 2026-12-05 ~ 12-06 · bug 修复对话
 
