@@ -169,6 +169,9 @@
 
 | 12-08 17:1x | bug 修复 | diag | A 线排查完成：`index.html` 的 10 个「缺失 chunk」是**假警报** —— 本地服务(localhost:3031)做 hash 重写，真机日志 125/125 资源全命中 asar，从未请求旧 hash。已产出 `sessions/2026-12-08-missing-chunks-verdict.md`，技巧进 PLAYBOOK §一之二-2 | `docs/sessions/2026-12-08-missing-chunks-verdict.md` | 无 |
 | 12-08 17:1x | bug 修复 | backup | 主人要求备份当前基线包：HAP `electron-default-signed.hap`(317,936,133B, 内 asar=a3365fcb) 已备份到 `tools/backups/electron-default-signed.hap.baseline-a3365fcb` + 桌面 `bilibili-HMOS-基线包-a3365fcb-20261208.hap`，三份 md5 均为 `81ce4ab0` | `docs/STATUS.md` | 无 |
+| 12-08 17:4x | 上游跟进 | review | 审查 missing-chunks 结论：结论对但论证有漏洞（132/132 检查区分不了版本）；🔴 查到真相——**真机一直跑 v1.20.0-2，从没装过 v1.21**（日志铁证「当前版本=1.20.0-2」「发现新版本 v1.21.0-2，不打扰用户」+ 真机请求入口 `566f641f`=v1.20）。**而 v1.21 asar 入口 `2868c994` 静态 import 的 10 个 chunk 全缺失，装机必白屏** | [`sessions/2026-12-08-missing-chunks-review.md`](sessions/2026-12-08-missing-chunks-review.md) | 无 |
+| 12-08 17:4x | 上游跟进 | correction | 🔴 **自我更正**：上一份核验回执的「硬伤3/4」判错了——我用 `find -xdev` 漏搜 DSH 私有挂载点，实际 v34.8.6 解包产物一直在 `/data/storage/el2/base/haps/entry/files/cpf_probe/`；逐项复跑 **bug 线数据全部属实**（166750776/7669536/2181544/NativeContext 3619B/13新文件全在/5独有全无）。已撤销该两条 | [`sessions/2026-12-08-audio-answer-and-correction.md`](sessions/2026-12-08-audio-answer-and-correction.md) §〇 | 无 |
+| 12-08 17:4x | 上游跟进 | diag | 音频根因答复：`callback_` = Chromium `AudioSourceCallback*`（非 NDK 回调），Stop() 清空后定时器/NDK 回调仍跑 → use-after-stop 竞态，**OHOS fork 的 `ohos_audio_output_stream.cc` 结构性缺陷**（补丁史 #587/#742/#1488/#2483/#2484 全是同类）。Linux/Win/Mac/Android 走 Chromium 上游 in-tree 后端（WASAPI/CoreAudio/ALSA/AAudio），OHOS 是 fork 自建。字节级实测 **v34.8.6 仍含 `callback_ is nullptr`，换运行时治不好**；唯一可落地=加固 guard v16 事后救位置/自动 reload | 同上 §一~§四 | 无 |
 
 ## 维护约定
 
