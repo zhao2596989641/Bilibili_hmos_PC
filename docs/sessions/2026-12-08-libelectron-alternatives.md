@@ -68,7 +68,7 @@
 
 这一步决定「换掉它」是重写整个项目，还是只换一层壳。**实测结论比预期乐观得多。**
 
-### 2.1 ArkTS 壳 ↔ libelectron 的接触面：**45 个方法**
+### 2.1 ArkTS 壳 ↔ libelectron 的接触面：**43 个方法 + 1 个字段 = 44 个成员**
 
 `web_engine/src/main/cpp/types/libadapter/index.d.ts` 只导出一个函数：
 
@@ -76,17 +76,22 @@
 export const getNativeContext: (contextType: number) => NativeContext;
 ```
 
-`NativeContext` 接口（`web_engine/src/main/ets/interface/CommonInterface.ts:63`）就是**全部接触面**：
+`NativeContext` 接口（`web_engine/src/main/ets/interface/CommonInterface.ts:63`）就是**全部接触面**，
+实测逐项枚举：**43 个方法 + 1 个字段（`JSBind`）**。
 
 - **1 个启动入口**：`runBrowser(vec_args: string[])` —— 整个 Electron 从这里起来
 - **1 个渲染进程入口**：`runOtherProcessType(processType)`
-- **其余 43 个**全是窗口/输入/主题/拖拽/通知回调（`OnWindowRectChange`、`OnPanEventCB`、
+- 另有 `registerLifecycle` / `openFile` / `readImageFromReceiver` / `BrowserDestroyed`
+- **其余 37 个**全是窗口/输入/主题/拖拽/通知回调（`OnWindowRectChange`、`OnPanEventCB`、
   `SetThemeSource`、`OnDropCB`、`OnNotificationClickCallback` ……）
-- 加 `JSBind` 子接口和 `readImageFromReceiver`
 
-**关键洞察**：这 45 个里，**除了 `runBrowser` 和 `runOtherProcessType`，其余全是「把鸿蒙系统事件
-转给 Electron」的胶水**。如果不用 Electron 了，这 43 个回调**根本不需要**——ArkWeb 自己就是原生组件，
-它的窗口/输入/拖拽事件由 ArkTS 直接接。
+**关键洞察**：这 44 个成员里，**除了 `runBrowser` 和 `runOtherProcessType`，其余全是「把鸿蒙系统事件
+转给 Electron」的胶水**。如果不用 Electron 了，那 37 个回调 + 4 个杂项**根本不需要**——ArkWeb 自己
+就是原生组件，它的窗口/输入/拖拽事件由 ArkTS 直接接。
+
+> **另有一条硬证据（本轮新查）**：把这个 `NativeContext` 接口文件与上游壳 `27dd60f` 的同一文件对比，
+> **逐字节完全相同（2776 字节）**。说明这个接口面**我们一行都没改过**，完全继承自上游壳。
+> → 换运行时如果新版的接口变了，那是「上游壳之间的差异」，改法有明确参照，不是我们自己的历史包袱。
 
 ### 2.2 前端 ↔ 主进程的接触面：**40 个 IPC 通道，桥只有 2 个方法**
 
@@ -355,11 +360,11 @@ Last-Modified: Wed, 28 Oct 2026 11:51:46 GMT
 **为什么这是首选**：
 1. **Chromium 不跳版本**。这是最关键的——不需要重测前端、不需要担心 B 站播放器、不需要重做 MSE 验证。
 2. **不是「换框架」，是「换构建」**。我们的 ArkTS 壳（`WebAbility` 1097 行 / `AppWindowAdapter` 1401 行）
-   **理论上可以整体保留**，只要 `libadapter.so` 的 `NativeContext` 45 个方法接口没变。
+   **理论上可以整体保留**，只要 `libadapter.so` 的 `NativeContext` 44 个成员（43 方法 + 1 字段）接口没变。
 3. **补丁全部保留**。guard v13–v16、warm-show、fs-exit、media-bridge 一行都不用改。
 
 **⚠️ 最大不确定性（必须先验证，不能假设）**：
-> **`NativeContext` 的 45 个方法签名在 v34.0.2 里有没有变？**
+> **`NativeContext` 的 44 个成员签名在 v34.0.2 里有没有变？**
 > 如果变了，壳工程要跟着改——但改的是「适配签名」，不是重写业务。这个必须先 diff 两边的
 > `index.d.ts` / `NativeContext` 定义，**半小时能出结论**。
 > 第二重不确定：**音频 `PumpSamples` 崩溃是否随之消失**。已知官方在 `114_trunk` 修过同类问题
