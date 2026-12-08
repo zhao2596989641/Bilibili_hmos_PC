@@ -12,15 +12,15 @@
 
 | 项 | 值 | 测量方式 / 时间 |
 |---|---|---|
-| **asar md5** | **`278f14ef`** | `md5sum` · 2026-12-07 23:5x 实测（**上游 v1.21.0-2 迁移完成**） |
+| **asar md5** | **`a3365fcb`** | `md5sum` · 2026-12-08 12:2x 实测（v1.21.0-2 + `fix(guard v16)`） |
 | asar 大小 | **79,226,226 B** / 7,842 文件 | 同上 |
-| **补丁自检** | ✅ **66/66** | `verify_patches.py --expect-md5 278f14ef` · 2026-12-07 实测 |
-| preload | **59,220 + 120,733 = 179,953 B** | 构建链四条断言全绿 |
-| **HAP** | `electron-default-signed.hap` / **317,924,613 B** / 2026-12-07 23:49 / 443 条目 / 0 .bak | `ls` |
-| HAP 内 asar | **= `278f14ef`（一致）** ✅ | `verify_hap.py --expect-md5 278f14ef` · 2026-12-07 实测 |
+| **补丁自检** | ✅ **67/67** | `verify_patches.py --expect-md5 a3365fcb` · 2026-12-07 实测 |
+| preload | **59,220 + 125,085 = 184,305 B** | 构建链四条断言全绿 |
+| **HAP** | `electron-default-signed.hap` / **317,936,133 B** / 2026-12-08 12:3x / 443 条目 / 0 .bak | `ls` |
+| HAP 内 asar | **= `a3365fcb`（一致）** ✅ | `verify_hap.py --expect-md5 a3365fcb` · 2026-12-08 实测 |
 | 版本号 | **`versionName=1.21.0.2101`** / `versionCode=102102101` | `AppScope/app.json5`（**2026-12-07 主人令改**） |
 | 上游基线 | **v1.20.0-3**（前端 1.20.0.5175） | ⚠️ 上游已发 **v1.21.0-1**，见 [UPSTREAM.md](UPSTREAM.md) |
-| 回滚点 | `tools/backups/app.asar.bak-0ef26f05`（迁移前） | 目录实存 |
+| 回滚点 | `tools/backups/app.asar.bak-278f14ef`（迁移后基线）、`bak-0ef26f05`（迁移前） | 目录实存 |
 
 ### 基线链条（近 5 版）
 
@@ -59,6 +59,7 @@ d2857d34 (11-28 23:04, 55/55)  fix(fs-exit v1)
 | **0** | ✅ **IS_OHOS 下发渲染层（v1.21 迁移第 0 步）** | `feat(is-ohos v1)` | ✅ `emit app/getInitInfo` × 7；主题/三键补丁未被覆盖；4 小时无异常 | ✅ **已验收（12-07 20:0x）** |
 | 1 | **guard v15 起播独立救场** | `fix(guard v15)` | 点开新视频卡在 0.x 秒时出现 **`startup_nudge=1`**（新探针，以前从未出现） | ⏳ 待验（v14 起播分支「只检查不动作」已修） |
 | 1b | 🔴 **解码器僵死：整页重载救不回** | 黑盒 + 待重设计 | 16:13 现场：重载成功（16:13:30）后 4 秒**又**僵死（16:13:34） | 🔴 需重新设计救场策略（见 `../share/reports/REPORT-THREE-2026-12-07.md` §7） |
+| 1c | **guard v16 位置丢失自动续播** | `fix(guard v16)` | 音频崩导致 pos 归零时 3s 内恢复；日志出现 **`posfix=1`**（新探针） | ⏳ 待验（12-08 现场：pos 从 551 掉到 0 卡 31s 无人接管） |
 | 2 | **全屏退出缩窗长期稳定** | `fix(fs-exit v3)` | 双击退全屏后 `t+700ms fs=false`；不出现 `fs-exit-stuck` | 🔶 12-06 日志 8/8 一级成功，样本仍少 |
 | 3 | 裸播放页自愈 | `fix(warm-show v1)` + v15 适配 | 从托盘恢复不再出白屏；日志出现 **`warmshow hide=1&why=visible`** | 🔶 12-07 10:41 复现但**未自愈**（探测预算被 7 秒显示延迟耗光），v15 已修 |
 | 4 | 应用分身隔离 | `feat(appclone)` | 两个分身 `probe=paths` 的 userData 不同；`probe=bridgeport` 端口不同 | 🔶 **部分验收**（12-07 主人：下载目录 + 软件内设置均正常；userData 路径未逐项确认） |

@@ -320,6 +320,10 @@ def build_spec(asar):
          '起播分支直接 nudge 并 return；nudge 无效 15s 后升级 reload'),
         ('preload', 'guard v15 warm-show 延迟显示', f_pre, cnt(f_pre, 'wsProbeLeft = 20'),
          '托盘重启时裸页创建与显示相隔数秒，探测预算 5→20、间隔 1s→3s'),
+        # 2026-12-08 现场：音频渲染器崩坏（PumpSamples callback_ is nullptr）导致 pos 从 551 归零
+        ('preload', 'guard v16 位置丢失自动续播', f_pre, cnt(f_pre, 'fix(guard v16, 2026-12-08)'),
+         '音频崩致 pos 归零时，3s 内自动恢复到掉之前的健康位置（排除用户 seek/换视频），每视频≤3次'),
+
 
 
 

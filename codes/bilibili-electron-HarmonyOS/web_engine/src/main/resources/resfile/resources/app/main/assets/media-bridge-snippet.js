@@ -1863,6 +1863,7 @@
       try { guardRecoverTick(); } catch (eT6) {}   // fix(v12): 形态B 起播自愈
       try { pageTick(); } catch (eT7) {}          // feat(share-card): 页面信息上报
       try { warmShowTick(); } catch (eT9) {}      // fix(warm-show v1): 裸播放页误显示自愈
+      try { posWatchTick(); } catch (eTA) {}      // fix(guard v16): 位置丢失自动续播
       // fix(quickbar-reap v2, 2026-11-06): goneSent 是一次性标记，可播放窗是 hidden 复用、
       //   页面根本不销毁 —— 第二次关窗起就不再发 kind='gone'，任务栏进度条只能等 12s 心跳超时
       //   （实测 6 次关窗只有第 1 次清掉）。只要页面还可见，就说明这一轮还活着，重新武装。
@@ -2389,6 +2390,109 @@
         wsFireWarmShow('visible');
       } catch (eWsC) {}
     }
+
+    // ===== fix(guard v16, 2026-12-08): 位置丢失自动续播 =====
+    // 现场（export-20261208-120732，22:28）：
+    //   音频渲染器崩坏（`PumpSamples failed, callback_ is nullptr` + `ohos audio render error`）
+    //   → 同一视频 pos 从 551.766 直接归零到 0，停在 0.048 长达 31 秒无人接管。
+    //   整份日志 56 次音频错误，2 次真实位置丢失；而 guard 的 nudge/reload 判据完全不覆盖这条路。
+    // 对照：另一份日志里 guard 主动重载后 `seek_restore=1315.4` 3 秒恢复 → 断点续播机制本身有效。
+    // ⇒ 本补丁：把"位置突然掉到开头"这个事件也接上同一套断点恢复。
+    var pwLastGoodPos = 0;      // 最近一次健康位置（>5s 且在推进）
+    var pwLastGoodAt = 0;
+    var pwLastSrc = '';
+    var pwLastPos = 0;
+    var pwSeekedAt = 0;         // 用户拖动时间戳（排除"用户自己跳回开头"）
+    var pwLastInputAt = 0;
+    var pwFixCount = 0;         // 本视频已救次数（每视频上限 3）
+    var pwLastFixAt = 0;        // 上次救的时刻（间隔 >=2s）
+    var pwFixed = 0;            // 统计：累计救回次数（用于 probe）
+
+    try {
+      ['keydown', 'mousedown', 'touchstart', 'wheel'].forEach(function (ev) {
+        document.addEventListener(ev, function () { pwLastInputAt = Date.now(); },
+          { passive: true, capture: true });
+      });
+    } catch (ePWI) {}
+
+    function pwOnSeeked() {
+      try { pwSeekedAt = Date.now(); } catch (e0) {}
+      // 用户主动 seek 到别处（含回开头）→ 重置健康位置基线，不救
+      try {
+        var v = hooked;
+        if (v && (v.currentTime || 0) < 2) {
+          pwLastGoodPos = 0; pwLastGoodAt = 0;
+        }
+      } catch (e1) {}
+    }
+
+    function posWatchTick() {
+      try {
+        var v = hooked;
+        if (!v || guardReloading) { return; }
+        var now = Date.now();
+        var pos = 0, paused = true, src = '';
+        try {
+          pos = v.currentTime || 0;
+          paused = !!(v.paused || v.ended);
+          src = v.currentSrc || v.src || '';
+        } catch (e2) { return; }
+
+        // 换视频：重置全部基线（换源不算位置丢失）
+        if (src !== pwLastSrc) {
+          pwLastSrc = src;
+          pwLastGoodPos = 0; pwLastGoodAt = 0;
+          pwLastPos = 0; pwFixCount = 0; pwLastFixAt = 0;
+          return;
+        }
+
+        // ① 维护"健康位置"：在推进 且 >5s，才值得记
+        if (!paused && pos > 5 && pos > pwLastPos - 0.5) {
+          pwLastGoodPos = pos;
+          pwLastGoodAt = now;
+        }
+
+        // ② 检测"位置突然掉到开头"
+        var dropped = (pwLastPos > 30) && (pos < 2);
+        var hasGood = (pwLastGoodPos > 30) && (pwLastGoodAt > 0) &&
+                      (now - pwLastGoodAt < 120000);   // 2 分钟内的健康位置才用
+
+        if (dropped && hasGood) {
+          // ③ 排除用户主动 seek / 刚有输入
+          var userSeeked = (now - pwSeekedAt < 3000);
+          var userInput = (now - pwLastInputAt < 3000);
+          if (!userSeeked && !userInput &&
+              pwFixCount < 3 && (now - pwLastFixAt) > 2000) {
+            pwFixCount += 1;
+            pwLastFixAt = now;
+            pwFixed += 1;
+            var target = pwLastGoodPos;
+            try { v.currentTime = target; } catch (e3) {}
+            try {
+              probe('guard', 'posfix=1&from=' + pwLastPos.toFixed(1) +
+                '&to=' + target.toFixed(1) + '&n=' + pwFixCount);
+            } catch (e4) {}
+            // 恢复后要求重新播（音频崩可能连带把 paused 置真）
+            if (paused) {
+              try {
+                var pr = v.play();
+                if (pr && typeof pr.catch === 'function') { pr.catch(function () {}); }
+              } catch (e5) {}
+            }
+            pwLastPos = pos;
+            return;
+          }
+        }
+
+        // ④ 首次运行 / 归零后重建基线
+        if (pos >= 0) { pwLastPos = pos; }
+      } catch (e6) {}
+    }
+
+    // seeked 事件绑定：挂到全局 hooked 变化上（hook() 里已绑定其它事件，这里独立挂）
+    try {
+      document.addEventListener('seeked', pwOnSeeked, true);
+    } catch (ePWSeek) {}
 
   } catch (e) {
     try { console.warn('[media-bridge] init failed', e); } catch (e2) {}
