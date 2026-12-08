@@ -543,13 +543,31 @@ Linux 的 Electron 二进制是 glibc/ELF 的 x86/arm64，**不能直接在鸿�
 
 ## 五之二、⚠️ 我必须声明的两点自我限制
 
-### 限制 1：下载 348MB 包在本机很慢
+### 限制 1：**348MB 包在本机下不完（实测 ~20KB/s）**
 
-本机（鸿蒙 PC）下载 GitCode 的速度约 **20–30 KB/s～波动**，实测多次断流，需要 `curl -C -` 续传。
-**348.9MB 预计需要较长时间**。
+**这是本轮最大的执行障碍，必须如实说明。**
 
-**⇒ 如果主对话那边（或主人）有更快的网络环境，下载这个包会比我这快得多。**
-包 URL 已确认可用，不需要额外凭证。
+实测结果：
+
+| 镜像 | URL | 速度 | 结果 |
+|---|---|---|---|
+| GitCode | `gitcode.com/CPF-Electron/Electron/releases/download/v34.8.6/v34.8.6-20260929.1-release.zip` | **~20–30 KB/s**，且频繁断流 | 多次续传后 zip **损坏**（`unzip -t` → `short read`） |
+| AtomGit | `atomgit.com/CPF-Electron/Electron/releases/download/v34.8.6/v34.8.6-20260929.1-release.zip` | 同样 ~20KB/s | 未完成 |
+
+**348,924,781 B ÷ 20KB/s ≈ 4.8 小时**，且多次断流导致 `curl -C -` 续传出错（重叠区间），
+产出的 zip 无法解压。
+
+**⇒ 结论：本机环境不适合下载这个包。**
+
+**建议（请在核验时一并决定）**：
+1. **优先方案**：由主人/主对话在更快的网络环境下载，放到
+   `resources/upstream-runtime/` 下，我再接手做替换和验证。
+2. **替代方案**：改用 `git clone` 拿源码（源码体积可能更小，且能直接 diff 接口），
+   但**源码不含预编译 `libelectron.so`**，仍需单独拿产物。
+3. **最省事方案**：如果主对话能直接确认 `NativeContext` 兼容性（比如有渠道问到
+   CPF-Electron 维护者），可以跳过包验证，直接进替换步骤。
+
+**我做不到的事我不会假装做到。这个包我没下完，所以「接口是否兼容」依然是未验证状态。**
 
 ### 限制 2：我无法在本机编译验证
 
@@ -557,6 +575,23 @@ Linux 的 Electron 二进制是 glibc/ELF 的 x86/arm64，**不能直接在鸿�
 但**「换 libs 后能否启动」只能在装了 HAP 的真机上验证**，这需要主人配合。
 
 **⇒ 我能做到「改代码 + 编译通过 + 打包」，做不到「证明它能跑」。** 这一步必须真机。
+
+---
+
+
+### 【本轮末补充】仓库使用的 OHOS SDK 版本已确认
+
+`src/third_party/ohos_sdk/` 目录实测存在：
+```
+ohos-sdk-linux-6.1.1.125.tar.gz.00 / .01
+llvm.tar.gz
+rust-toolchain.tar.gz
+ohos_sdk.gni
+```
+
+⇒ **目标 SDK 是 `ohos-sdk-linux-6.1.1.125`（API 6.1.1）**。
+对照我们 `build-profile.json5` 现在用的 `compileSdkVersion 26.0.1` —— 需要核对这两个口径是否对得上，
+**这会影响能否直接复用我们现有的 DevEco 构建配置**（未验证，列入待核验）。
 
 ---
 
