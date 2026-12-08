@@ -15,8 +15,8 @@
 | 项目 | 许可 | 用途 |
 |---|---|---|
 | [OpenHarmony](https://gitee.com/openharmony) / ArkWeb / ArkUI | Apache-2.0 等 | 鸿蒙系统 API、构建工具链（hvigor / DevEco） |
-| [Electron](https://github.com/electron/electron) / [Chromium](https://www.chromium.org/) | MIT / BSD-3-Clause 等 | 前端运行时；本工程的 `libelectron.so` 为其鸿蒙移植层（由上游壳仓库分发） |
-| [Node.js](https://github.com/nodejs/node) | MIT | 主进程运行时 |
+| [Electron](https://github.com/electron/electron) / [Chromium](https://www.chromium.org/) | MIT / BSD-3-Clause 等 | 前端运行时。本工程的 `libelectron.so`（163MB，内含 Chromium 132.0.6834.161 + Node，版本串 `0.0.0-no-git-tag-found`）**由上游壳仓库以 Git LFS 指针形式转手分发**，其实际编译者不明。同物在 [CPF-Electron](https://gitcode.com/CPF-Electron/Electron)（MIT）与 [openharmony-sig/electron](https://gitcode.com/openharmony-sig/electron) 有活跃维护的官方/社区构建，详见 `docs/UPSTREAM.md` §一之二 |
+| [Node.js](https://github.com/nodejs/node) | MIT | 主进程运行时（已内置于 `libelectron.so`） |
 
 ## 三、哔哩哔哩客户端（专有软件）
 

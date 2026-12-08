@@ -3,8 +3,8 @@
 > **本文件是"现在到底是什么状态"的唯一权威。** 其他任何文件（包括 `share/README.md`、
 > `docs/reference/`、根目录 README）与本文冲突时，**以本文为准**。
 > 修改规则：动过 asar 或构建过 HAP 的人，**动手前 + 收工后各改一次**。
-> 最后更新：**2026-12-07 23:55**（上游跟进对话 · **v1.21.0-2 迁移完成，66/66，HAP 已构建待装机**）
-> 上一版：**2026-12-07 11:2x**（bug 修复对话 · `fix(guard v15)`，基线 `5e5c635d` → `89a43971`）
+> 最后更新：**2026-12-08 13:3x**（bug 线 · **libelectron.so 替代方案评估完成，见 §二之二，待主人拍板**）
+> 上一版：**2026-12-07 23:55**（上游跟进对话 · v1.21.0-2 迁移完成，66/66，HAP 已构建待装机）
 
 ---
 
@@ -47,6 +47,36 @@ d2857d34 (11-28 23:04, 55/55)  fix(fs-exit v1)
 | **性能优化** | 无活动（测量工具 `PERF_SAMPLE_ENABLED=false` / `PERF_DIAG=false`） | — | ⏸ 暂停 |
 
 > **排队规则**：一次只让一条线动 asar。要动先去 `share/README.md` 报「线名 + 文件 + 预计改动」。
+
+### 二之二、🔴 2026-12-08 重大评估：`libelectron.so` 有活跃替代品（**待主人拍板**）
+
+> 详报：[sessions/2026-12-08-libelectron-alternatives.md](sessions/2026-12-08-libelectron-alternatives.md)
+> 来源事实已并入 [UPSTREAM.md §一之二](UPSTREAM.md)
+
+**结论速览**：
+
+1. **`libelectron.so` 不是鸿蒙官方库，也不是「薄适配层」** —— 二进制实测：`.text` 段 120.4MB、
+   内含 Chromium **132.0.6834.161** + Node、版本串 `0.0.0-no-git-tag-found`（自编译未打 tag）。
+   它是一整套自编译 Electron 运行时。
+2. **分发者停更**：`5-Super-Rookie-5`（sunshuyu），最后 push 2026-03-07，且他本人也只是
+   以 Git LFS 指针**转手分发**，真正编译者不明。
+3. **⭐ 但官方/社区那份一直在维护**：`CPF-Electron/Electron`（MIT，54 提交，有 2027 路线图）、
+   `openharmony-sig/electron`（71 提交）。预编译包 367.6MB **实测可匿名下载**。
+4. **⭐⭐ 最关键：Electron 34 鸿蒙化 = Chromium `132.0.6834.159/.210`，与我们 `132.0.6834.161`
+   同主版本同 patch 线**（已用 Electron 官方 releases API 核实）。**换运行时不用跳内核大版本。**
+5. **耦合面已量清**：ArkTS 壳 ↔ so 只有 **`NativeContext` 45 个方法**（其中 43 个是窗口/输入胶水）；
+   前端 ↔ 主进程只有 **40 个 IPC 通道**，桥只有 `callNativeSync` / `callNative` 2 个方法。
+   → 换运行时**不需要重写业务逻辑**。
+
+**待办（按顺序，未开始）**：
+
+| # | 动作 | 判据 | 状态 |
+|---|---|---|---|
+| 1 | 下载 `v34.0.2-openharmony`，**只 diff `NativeContext` 接口定义** | 45 个方法签名是否一致 | ⏳ **未开始（30 分钟，零风险）** |
+| 2 | 若签名一致 → 换 `libs` + `resfile`，编译装机 | 能否启动 + **音频 `PumpSamples` 崩溃是否消失** | ⏳ 未开始 |
+| 3 | 若音频修复 → 批量退役补丁（guard v16 / media-bridge 绕行等） | 补丁量下降 | ⏳ 未开始 |
+
+**注意**：在此之前**不要继续给 libelectron 加新补丁** —— 若路线 1 成立，那些补丁会白写。
 
 ---
 

@@ -157,6 +157,11 @@
 | 12-08 12:2x | bug 修复 | verify | 新增 `tools/_test_v16.js` 7 项全过（含用户拖回开头、换视频、小回退不误救） | `tools/_test_v16.js` | 无 |
 | 12-08 12:3x | bug 修复 | build | HAP 317,936,133B / 443 条目 / 无 .bak；`verify_hap` 与 `verify_patches` 均通过 | `docs/STATUS.md` §一 | `a3365fcb` |
 | 12-08 12:3x | bug 修复 | diag | 排除 `crash`(9次,实为启动参数)、`exceeds the limit`(50次,托盘噪音)、`DequeueOutput`(216次,可恢复瞬时错)、全屏 20:36 那次(三级救场按设计成功) | 同上 §5 | 无 |
+| 12-08 13:0x | bug 修复 | diag | 🔴 `libelectron.so` 二进制实测：`.text` 120.4MB / Chromium `132.0.6834.161` / 版本串 `0.0.0-no-git-tag-found` / 依赖 33 个鸿蒙 NDK 库 → **是整套自编译 Electron 运行时，不是薄适配层** | `docs/sessions/2026-12-08-libelectron-alternatives.md` §一 | 无 |
+| 12-08 13:1x | bug 修复 | diag | 来源核查：分发者 `5-Super-Rookie-5`(sunshuyu) 最后 push 2026-03-07、仅 9 提交、且以 LFS 指针**转手分发**；真正编译者不明 | 同上 §1.3 | 无 |
+| 12-08 13:2x | bug 修复 | diag | 耦合面实测：ArkTS 壳↔so 仅 `NativeContext` **45 个方法**；前端↔主进程仅 **40 个 IPC 通道**，桥只有 2 个方法 | 同上 §二 | 无 |
+| 12-08 13:3x | bug 修复 | diag | ⭐ 找到活跃替代品：`CPF-Electron/Electron`(MIT,54提交,2027路线图) + `Electron_CPF v34.0.2-openharmony`；**Electron 34 = Chromium `132.0.6834`，与我们同线**（官方 releases API 核实）；367MB 预编译包**实测可匿名下载** | 同上 §四、`docs/UPSTREAM.md` §一之二 | 无 |
+| 12-08 13:3x | bug 修复 | docs | 更新 `UPSTREAM.md`（补 §一之二 来源真相）、`NOTICE.md`（许可表纠正）、`STATUS.md`（§二之二 待拍板） | 上述三文件 | 无 |
 
 ---
 

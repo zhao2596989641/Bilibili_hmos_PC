@@ -23,6 +23,68 @@ B 站官方 Windows 客户端前端
 
 ---
 
+## 一之二、🔴 `libelectron.so` 的真实来源（2026-12-08 补，此前是盲点）
+
+> 这个组件占 HAP 体积的一半、决定了项目的性能天花板，但以前文档只写了「上游壳仓库分发」，
+> **没说清它到底谁做的、还在不在维护**。本轮做了二进制实测 + 来源核查，结论如下。
+
+### 它是什么（二进制实测，不是猜）
+
+| 项 | 实测值 | 方法 |
+|---|---|---|
+| 大小 | 163,343,192 B | `ls -la` |
+| `.text` 段 | **126,301,076 B（120.4 MB）** | `readelf -S` |
+| 内核版本 | **Chromium 132.0.6834.161** | `strings \| grep 'Chrome/'` |
+| Electron 版本串 | **`0.0.0-no-git-tag-found`** | 同上 |
+| 动态导出 / 导入 | 1,942 / 1,331 | `nm -D` |
+| 依赖鸿蒙 NDK 库 | **33 个** | `readelf -d \| grep NEEDED` |
+
+**结论：这不是「鸿蒙适配薄层」，是一整套自编译的 Electron 运行时**
+（Chromium + V8 + Node 全部在里面，还能看到明文的内置 JS bundle）。
+
+`0.0.0-no-git-tag-found` 是 `git describe` 在**没打 tag 的源码树**上生成的 ——
+典型症状：某人拿源码编了一份、没发版本、然后就不管了。
+
+### 谁在维护
+
+| 项 | 值 |
+|---|---|
+| 分发仓库 | `5-Super-Rookie-5/bilibili-electron-HarmonyOS`（GitHub）/ `gitee.com/sunshuyu/bilibili-electron-harmony-os` |
+| 维护者 | **sunshuyu**（GitHub id 52561947，个人账号），`1582956180@qq.com` |
+| 最后 push | **2026-03-07**（`27dd60f`，"update Bilibili to 1.17.5.4682"） |
+| commit 数 | 9（GitHub API）/ 14（Gitee 镜像，含 6 个 tag，最新 `v1.17.5-1`） |
+| 状态 | 未归档但实质停更 |
+| **`libelectron.so` 在该仓库里** | **134 字节的 Git LFS 指针**（连他自己都是转手分发） |
+
+### ⚠️ 最重要的纠正：**官方/社区那份一直在维护**
+
+以前本项目（包括本文件）隐含一个假设：「libelectron 没人维护，所以只能等上游」。
+**这个假设只对了一半** —— 没人维护的是**我们手上这一份**，不是这个技术路线。
+
+| 资源 | 地址 | 状态 |
+|---|---|---|
+| CPF-Electron（社区主力） | `gitcode.com/CPF-Electron/Electron` | 活跃，MIT，54 提交，有 2027 路线图 |
+| OH SIG 官方仓 | `gitcode.com/openharmony-sig/electron` | 71 提交 |
+| **Electron 34 鸿蒙化（最稳）** | `zhangqingnan_codeing/Electron_CPF` `v34.0.2-openharmony` | 维护中，**Chromium 132.0.6834** |
+
+**决定性事实（已用 Electron 官方 releases API 核实）**：
+`34.5.8` / `34.5.7` … `34.4.1` 全系 `chrome=132.0.6834.210`，`v34.0.2` 的 DEPS 是 `132.0.6834.159`。
+**我们这份是 `132.0.6834.161` —— 同一个 Chromium 主版本、同一个 patch 线。**
+
+→ **换运行时不需要跨内核大版本，不需要重测前端。** 详细评估见
+[sessions/2026-12-08-libelectron-alternatives.md](sessions/2026-12-08-libelectron-alternatives.md)。
+
+### 预编译包可匿名下载（实测 HTTP 头）
+
+```
+curl -sI https://gitcode.com/CPF-Electron/Electron/releases/download/v40.0.1/v40.0.1.20261028.2-release.zip
+→ HTTP/1.1 200 OK, Content-Length: 385446137 (367.6 MB), Last-Modified: 2026-10-28
+```
+
+不需要华为账号。老资料里「需登录 CodeHub 下载」的说法已过时。
+
+---
+
 ## 二、版本对照（🔴 2026-12-06 更新：我们落后一代）
 
 | 上游版本 | 发布日期 | 前端版本 | 我们 | 备注 |
