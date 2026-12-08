@@ -12,15 +12,15 @@
 
 | 项 | 值 | 测量方式 / 时间 |
 |---|---|---|
-| **asar md5** | **`a3365fcb`** | `md5sum` · 2026-12-08 12:2x 实测（v1.21.0-2 + `fix(guard v16)`） |
-| asar 大小 | **79,230,578 B** / 7,842 文件 | 同上 |
+| **asar md5** | **`7f783cf8`** | `md5sum` · 2026-12-08 19:0x（**修复半迁移后自洽版**，67/67 + 入口 0 缺失） |
+| asar 大小 | **78,563,051 B** / 7,848 文件 | 同上 |
 | **补丁自检** | ✅ **67/67** | `verify_patches.py --expect-md5 a3365fcb` · 2026-12-07 实测 |
 | preload | **59,220 + 125,085 = 184,305 B** | 构建链四条断言全绿 |
-| **HAP** | `electron-default-signed.hap` / **317,936,133 B** / 2026-12-08 12:3x / 443 条目 / 0 .bak | `ls` |
-| HAP 内 asar | **= `a3365fcb`（一致）** ✅ | `verify_hap.py --expect-md5 a3365fcb` · 2026-12-08 实测 |
+| **HAP** | `electron-default-signed.hap` / **317,268,364 B** / 2026-12-08 19:09 / 0 .bak | `ls` |
+| HAP 内 asar | **= `7f783cf8`（一致）** ✅ | `verify_hap.py --expect-md5 7f783cf8` · 2026-12-08 19:1x |
 | 版本号 | **`versionName=1.21.0.2101`** / `versionCode=102102101` | `AppScope/app.json5`（**2026-12-07 主人令改**） |
 | 上游基线 | **v1.20.0-3**（前端 1.20.0.5175） | ⚠️ 上游已发 **v1.21.0-1**，见 [UPSTREAM.md](UPSTREAM.md) |
-| 回滚点 | `tools/backups/app.asar.bak-278f14ef`（迁移后基线）、`bak-0ef26f05`（迁移前） | 目录实存 |
+| 回滚点 | `tools/backups/app.asar.bak-halfmigrated-a3365fcb`（半迁移坏版，仅留档）、`bak-278f14ef`、`bak-0ef26f05`（v1.20 可用） | 目录实存 |
 
 ### 基线链条（近 5 版）
 
@@ -134,8 +134,9 @@ d2857d34 (11-28 23:04, 55/55)  fix(fs-exit v1)
 | 入口自洽 | ✅ `index.2868c994.js` 静态引用 13 / 缺失 **0** |
 | 补丁锚点 | ✅ **67/67 全过** |
 
-**⚠️ 尚未提升为主线**：新 asar 还在备份区，未覆盖 `app.asar`，未编译 HAP。
-等主人确认后执行。详见 `sessions/2026-12-08-halfmigration-fix.md`。
+**✅ 已提升为主线并出包（19:09）**：`app.asar` = `7f783cf8`，HAP 317,268,364B 内 asar 一致。
+桌面自洽包：`bilibili-HMOS-自洽包-7f783cf8-可用-20261208.hap`（md5 `07c4906`）。
+详见 `sessions/2026-12-08-halfmigration-fix.md`。
 
 ## 三、待实机验收（按优先级，附判据）
 

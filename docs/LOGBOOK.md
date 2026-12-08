@@ -175,6 +175,8 @@
 
 | 12-08 19:0x | bug 修复 | diag | 🔴 半迁移 bug 坐实：当前 a3365fcb 是「入口 v1.21 / assets v1.20」，入口静态 import 缺 10 chunk；真机一直跑 v1.20 才没白屏。上游 v1.21 原版本身自洽，是我们迁移漏换 assets | `docs/sessions/2026-12-08-halfmigration-fix.md` | 无 |
 | 12-08 19:0x | bug 修复 | fix | 生成自洽 asar `tools/backups/app.asar.selfconsistent` (md5 `7f783cf8`)：以 v1.21 上游为基底套 7 补丁，入口 0 缺失 + 67/67 锚点全过。踩坑：ASAR offset 必须累加重算 | 同上 | 待提升主线 |
+| 12-08 19:0x | bug 修复 | build | 自洽 asar 提升主线并出包：app.asar=7f783cf8 / HAP 317,268,364B / 内 asar 一致 / 67-67 + 入口 0 缺失；踩坑：第一版重建脚本 offset 未重算致内容错位，已修 | `docs/STATUS.md` §一 | `7f783cf8` |
+| 12-08 19:1x | bug 修复 | backup | 自洽包放桌面 `bilibili-HMOS-自洽包-7f783cf8-可用-20261208.hap`(md5 07c4906)，并写 `请先看我-回退包说明.txt` 标注 a3365fcb 是白屏坏版不可回退 | 桌面 | 无 |
 ## 维护约定
 
 1. **每轮结束必须追加一行**，哪怕这一天什么也没改成（写 `diag` 或 `docs` 也算）。
