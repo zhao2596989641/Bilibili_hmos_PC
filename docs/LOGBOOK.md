@@ -173,6 +173,8 @@
 | 12-08 17:4x | 上游跟进 | correction | 🔴 **自我更正**：上一份核验回执的「硬伤3/4」判错了——我用 `find -xdev` 漏搜 DSH 私有挂载点，实际 v34.8.6 解包产物一直在 `/data/storage/el2/base/haps/entry/files/cpf_probe/`；逐项复跑 **bug 线数据全部属实**（166750776/7669536/2181544/NativeContext 3619B/13新文件全在/5独有全无）。已撤销该两条 | [`sessions/2026-12-08-audio-answer-and-correction.md`](sessions/2026-12-08-audio-answer-and-correction.md) §〇 | 无 |
 | 12-08 17:4x | 上游跟进 | diag | 音频根因答复：`callback_` = Chromium `AudioSourceCallback*`（非 NDK 回调），Stop() 清空后定时器/NDK 回调仍跑 → use-after-stop 竞态，**OHOS fork 的 `ohos_audio_output_stream.cc` 结构性缺陷**（补丁史 #587/#742/#1488/#2483/#2484 全是同类）。Linux/Win/Mac/Android 走 Chromium 上游 in-tree 后端（WASAPI/CoreAudio/ALSA/AAudio），OHOS 是 fork 自建。字节级实测 **v34.8.6 仍含 `callback_ is nullptr`，换运行时治不好**；唯一可落地=加固 guard v16 事后救位置/自动 reload | 同上 §一~§四 | 无 |
 
+| 12-08 19:0x | bug 修复 | diag | 🔴 半迁移 bug 坐实：当前 a3365fcb 是「入口 v1.21 / assets v1.20」，入口静态 import 缺 10 chunk；真机一直跑 v1.20 才没白屏。上游 v1.21 原版本身自洽，是我们迁移漏换 assets | `docs/sessions/2026-12-08-halfmigration-fix.md` | 无 |
+| 12-08 19:0x | bug 修复 | fix | 生成自洽 asar `tools/backups/app.asar.selfconsistent` (md5 `7f783cf8`)：以 v1.21 上游为基底套 7 补丁，入口 0 缺失 + 67/67 锚点全过。踩坑：ASAR offset 必须累加重算 | 同上 | 待提升主线 |
 ## 维护约定
 
 1. **每轮结束必须追加一行**，哪怕这一天什么也没改成（写 `diag` 或 `docs` 也算）。

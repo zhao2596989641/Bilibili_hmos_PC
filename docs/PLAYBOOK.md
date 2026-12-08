@@ -79,6 +79,26 @@ grep -o '\[Index\]\[Bilibili\] /assets/[^ ]*' hilog-app.txt | sort -u
 是构建中间产物的旧引用，**真机从未请求，不是隐患**。三个历史版本都这样。详见
 `sessions/2026-12-08-missing-chunks-verdict.md`。
 
+
+## 4. 迁移后必须检查「入口 bundle 的静态 import 是否自洽」
+
+`verify_patches.py` 从 `index.html` 反查入口文件名，**只验入口 chain 的锚点，
+不验入口 bundle 静态 import 的 chunk 是否都在**。
+⇒ v1.21 那种「入口换了、assets 没换」的半迁移能通过 67/67，**装机却白屏**。
+
+**✅ 每次迁移后加跑**（详见 `sessions/2026-12-08-halfmigration-fix.md`）：
+```python
+# 解析 index.html 入口 → 读入口 bundle → 提取静态 import → 确认都在 asar
+entry = re.search(r'src="\./assets/(index\.[\w]+\.js)"', html).group(1)
+js = asar_text('render/assets/'+entry)
+imps = set(a or b for a,b in re.findall(r'from"(\./[\w.\-]+\.js)"|import"(\./[\w.\-]+\.js)"', js))
+miss = [x for x in imps if 'render/assets/'+x[2:] not in asar_files]
+assert not miss, f'入口不自洽，装机必白屏！缺 {miss}'
+```
+
+**重建 ASAR 时的铁律**：`offset` 必须按排序后的 keys **累加重算**，不能沿用旧节点值，
+否则内容错位（读取大小对不上）。见 `tools/rebuild_selfconsistent_asar.py`。
+
 ## 3. `find / -xdev` 在本机**找不到用户数据**
 
 `-xdev` = 不跨文件系统。本机实测：
