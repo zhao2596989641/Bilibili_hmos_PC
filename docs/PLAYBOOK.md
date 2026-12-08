@@ -24,6 +24,70 @@
 
 ---
 
+
+---
+
+# 一之二、🔴 测量与检索陷阱（2026-12-08 新增，两条都刚踩过）
+
+> 这两条的代价各是一整条结论方向性错误。写在这里，别再踩。
+
+## 1. 扫描前端资源必须**递归 + 用 asar 权威副本**
+
+**❌ 错**：`glob.glob('*.js')` / 只看 `render/assets/` 顶层。
+**✅ 对**：
+```bash
+python3 - <<'EOF'
+import json,struct
+p='codes/bilibili-electron-HarmonyOS/web_engine/src/main/resources/resfile/resources/app.asar'
+raw=open(p,'rb').read(); hs=struct.unpack('<I',raw[12:16])[0]
+hdr=json.loads(raw[16:16+hs].decode('utf-8')); ds=16+hs
+def walk(n,pr=''):
+    for k,v in n.items():
+        if 'files' in v: yield from walk(v['files'],pr+k+'/')
+        else: yield pr+k,v
+M={n:v for n,v in walk(hdr['files'])}
+js=[n for n in M if n.startswith('render/assets/') and n.endswith('.js')]
+print('js 总数',len(js))          # 正确值：82（顶层 80 + lib/ + live2d/）
+EOF
+```
+
+**为什么重要**：B 站把**最重要的 10MB 播放器本体放在 `render/assets/lib/core.js`**。
+只扫顶层 ⇒ 会得出「`new MediaSource` 0 次 ⇒ B 站不用 MSE」的**反向错误结论**，
+进而误判「ArkWeb 重写没有 MSE 死穴」。
+
+实测正确值：`lib/core.js` = **10,097,755 B**，内含 `new MediaSource`×1、`addSourceBuffer`×2、
+`SourceBuffer`×58、`dashjs`×157、`__dashjs_factory_name`×117。
+**⇒ B 站 PC 播放器 = dash.js + MSE + `blob:` URL。**
+
+## 2. `find / -xdev` 在本机**找不到用户数据**
+
+`-xdev` = 不跨文件系统。本机实测：
+```
+stat -c "%d %n" /                                        → 14  /
+stat -c "%d %n" $HOME                                    → 66699 ...
+```
+`/` 是 tmpfs（设备 14），`$HOME` 在 `/data/storage/el2/...`（设备 66699），**是两个文件系统**。
+⇒ **`find / -xdev` 物理上跳不进 `$HOME`**，会返回空，误判"文件不存在"。
+
+**✅ 正确做法**：直接查 `$HOME` 或用 `find / -xdev` **再加** `find $HOME`；
+或干脆去掉 `-xdev`（慢但全）。判断"某个产物在不在"时，**先 `ls` 目标路径**，别只靠 `find`。
+
+---
+
+# 一之三、🆕 「装上去启动即退出」首查项（官方原文）
+
+来自 CPF-Electron `prepare_hap_resources.sh` 注释：
+
+> ```
+> # resources/resfile/resources/app 是被 electron 加载的应用目录。漏了它，
+> # electron 起来无 app 可加载 → JS 侧 app.exit(1) → appspawn 判为
+> # "Unexpected call: exit(1)" 直接 SIGABRT，表现为装到设备上启动即退出。
+> ```
+
+**⇒ 看到 `Unexpected call: exit(1)` 或「装上就退出」，第一件事查
+`resfile/resources/` 下有没有 `app/`（和 `app.asar`）。**
+
+---
 # 二、环境坑（本机特有，每条都踩过）
 
 ## 2.1 git

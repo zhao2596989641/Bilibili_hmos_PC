@@ -1,3 +1,39 @@
+
+---
+
+## 🔴🔴 返工回执（2026-12-08 16:1x）—— **本文件已按核验回执修订**
+
+> **核验回执**：[2026-12-08-libelectron-handoff-review.md](2026-12-08-libelectron-handoff-review.md)（474 行）
+> **总判**：不通过（4 条硬伤）。**我已逐条自查，裁决如下。**
+
+| # | 回执指出的硬伤 | 我的裁决 | 处理 |
+|---|---|---|---|
+| 1 | 「音频路径被重写」证据不成立 | ✅ **回执对，我错了** | §三之二 D/E **整节重写**，降为「微调」，并补上我自己发现的更深误导（`OHOSAudioOutputStream` 是**改名**不是消失） |
+| 2 | 「B 站不是 MSE」方向完全反了 | ✅ **回执对，这是最严重的一条** | **结论 8 整条撤回**，改写为「B 站 = dash.js + MSE + blob」；恢复 alternatives §3.3(A) 的 MSE 死穴判断 |
+| 3 | 「新包含不含壳」三处自相矛盾 | ✅ **回执对** | §三-1c **统一口径**：源码仓无壳（由 `patches/electron.patch` 生成）/ 预编译 zip **含壳**（已实测） |
+| 4 | 「v34.8.6 实测」在本机无法复现 | ❌ **回执这条不成立** | 产物一直在 `$HOME/cpf_probe/`，大小精确 348,924,781。**根因是回执用了 `find / -xdev`**，而 `/`(设备14) 与 `$HOME`(设备66699) **是不同的文件系统，-xdev 物理上跳不过去**。已补产物位置 + 复现命令 |
+
+**P1 数字订正：回执 7 条中 6 条正确**（第 2 条回执已自撤），全部已改：
+
+| # | 项 | 原 | 改成 | 状态 |
+|---|---|---|---|---|
+| 1 | `.text` 段 | 126,301,076 | **约 120 MB（精确 126,056,596 = `0x7837894`）** | ✅ 已改 |
+| 2 | NDK 库 33 个 | — | **回执自撤，我原本就对** | ✅ 无需改 |
+| 3 | 前 20 大 bundle 的 `require()` | 3 处 | **5 处**（`util`×2、`./iterator.js`×2、`crypto`×1） | ✅ 已改 |
+| 4 | `render/assets` JS 数 | 79 | **顶层 80 / 含子目录 82** | ✅ 已改 |
+| 5 | LOGBOOK `NativeContext` | 45 个方法 | **43 方法 + 1 字段 = 44 成员** | ✅ 已改（LOGBOOK L162） |
+| 6 | `libc++_shared.so` | 「新包没有」 | **release `libs/` 里没有，但脚本会从 SDK 拷** | ✅ 已改 |
+| 7 | `audio_renderer_ is null` vs `is nullptr` | 混算 | **分开写**（`is nullptr` 含 `is null`，计数会重叠） | ✅ 已改 |
+
+**另外按回执建议做的三件事：**
+- ✅ 关键数字**已落档**到 [alternatives.md §四之二](2026-12-08-libelectron-alternatives.md)（审计闭环，不再只存在于本文件）
+- ✅ `prepare_hap_resources.sh` 那条「漏 `resources/app` → 启动即退出」**已进 [PLAYBOOK §一之三](../PLAYBOOK.md)**
+- ✅ 我自己踩的两个检索陷阱（`glob('*.js')` 漏子目录、`find -xdev` 跨不过文件系统）**已进 [PLAYBOOK §一之二](../PLAYBOOK.md)**
+
+**⇒ 本文件下面所有「已实测」的数字现在都可以复现（命令见 §五之三）。**
+
+---
+
 # 交接：libelectron.so 替代方案 —— 请主对话核验
 
 > **交接人**：bug 线（dsv4-flash）｜**时间**：2026-12-08 14:3x
@@ -21,13 +57,27 @@
 | 2 | 「仓库不含壳工程」 | **❌ 错：包里有完整 `ohos_hap` 壳（含 web_engine 全量 ArkTS 源码）** |
 | 3 | 「`NativeContext` 45/44 个方法是否兼容未知」 | **✅ 已 diff：44 → 60 个成员。`runBrowser` 签名完全相同；仅 `runOtherProcessType` 被 `runArkProcess` 取代（**只影响 1 个文件**）；新增 17 个可选回调** |
 
-**关于音频崩溃（最关键的一条，我保持诚实）**：
-- **好消息**：新包的音频输出路径被**重写过** —— `OHOSAudioOutputStream` 完全消失，
-  代之以完整的 `OHOS_AudioStreamBuilder_*` 初始化链，且 **`SetRendererCallback` 加了返回码检查**
-  （我们的崩溃正是 renderer callback 为空）。音频解码器也从 `[WiseplayDRM]` 改名为 `[AudioDecoder]`。
-- **坏消息**：`callback_ is nullptr` 这个错误字符串**仍然存在**（旧包 2 处 → 新包 1 处），
-  且**新增了** `audio_renderer_ is nullptr`。
-- **⇒ 结论：动过，但没证据说修好了。只能真机实测。**
+**关于音频崩溃（🔴 本段已于 16:0x 返工重写 —— 原判断被回执推翻，我错了）**：
+
+- **❌ 原说「音频输出路径被重写过」不成立。** 回执逐字节实测：`[AudioStream]` 前缀 **9 处**、
+  `failed to OH_AudioStreamBuilder_SetRendererCallback` **1 处** —— **我们自己的旧包里一字不差全都有**。
+  拿它当「官方重写了音频」的证据是错的。
+- **❌ 原说「`OHOSAudioOutputStream` 完全消失」也是误导**：它没消失，是**改了大小写**——
+  `OHOSAudioOutputStream`(旧 5 / 新 0) → `OhosAudioOutputStream`(旧 0 / 新 6)。**同一份代码，只是重命名。**
+- **✅ 真正新增的只有 1 条**：`PumpSamples failed, audio_renderer_ is nullptr`（旧 **0** → 新 **1**）。
+  这是给 `PumpSamples` 失败路径**多加了一个 null 判据分支**，属于诊断粒度变细，不是重写。
+
+**旧包 vs 新包 音频字符串逐项（分开计数，避免 `is null` / `is nullptr` 重叠）：**
+
+| 字符串 | 旧包 | 新包 | 判定 |
+|---|---|---|---|
+| `PumpSamples failed, callback_ is nullptr` | **1** | **1** | ← **我们的崩溃串，旧新完全一样，一点没变** |
+| `FlushData failed, callback_ is nullptr` | **1** | **0** | ← 唯一"减少"的那处，是**另一条代码路径**，与崩溃无关 |
+| `audio_renderer_ is null`（普通形态） | 2 | 2 | 未变 |
+| `audio_renderer_ is nullptr` | **0** | **1** | ✅ 真·新增（`is nullptr` 含 `is null`，计数会重叠，必须分开写） |
+**⇒ 诚实结论（请以此为准）：**
+> **新包对音频只有「微调」（类名规范 + 多加一个错误分支），没有重写，也没有证据表明修好了 `PumpSamples` 崩溃。**
+> **换运行时不要把「治好音频」当预期收益。价值只能写在「有维护方 / 可提 issue / 可跟版本 / 崩溃可观测」。**
 
 **⇒ 我的建议没变（仍是路线 A），但理由更硬了：内核完全同源、接口只差 1 个必须改的调用点。**
 **详细实测数据见 §三之二 与 §三之三。**
@@ -60,7 +110,7 @@
 |---|---|---|
 | 文件大小 | 163,343,192 B | `ls -la` |
 | ELF 类型 | `ELF shared object, 64-bit LSB arm64, stripped` | `file` |
-| **`.text` 段** | **126,301,076 B（120.4 MB）** | `readelf -S` |
+| **`.text` 段** | **约 120 MB**（精确 126,056,596 B = `0x7837894`） | `readelf -SW \| grep .text` |
 | 动态导出 / 导入 | 1,942 / 1,331 | `nm -D --defined-only \| wc -l` |
 | 依赖鸿蒙 NDK 库 | **33 个** | `readelf -d \| grep NEEDED` |
 | **内核版本** | **Chromium 132.0.6834.161** | `strings -n 6 \| grep 'Chrome/'` |
@@ -217,8 +267,8 @@ callNative:     (...args) => ipcRenderer.invoke(...args),
 |---|---|
 | `app.asar` 条目 / 解包大小 | **7,842 / 73.6 MB** |
 | `.js` / `.map` / `.json` | 4,438 / 1,452 / 549 |
-| `render/assets` JS bundle | 79 个 |
-| **前 20 大 bundle 的 `require()`** | **仅 3 处**（`util`×2、`crypto`×1） |
+| `render/assets` JS bundle | **顶层 80 / 含子目录 82**（asar 权威口径；含 `lib/core.js`、`live2d/live2d.js`） |
+| **前 20 大 bundle 的 `require()`** | **5 处**（`util`×2、`./iterator.js`×2、`crypto`×1） |
 | preload 的 Node 依赖 | 5 个（`electron`/`fs`/`http`/`os`/`path`） |
 
 ---
@@ -243,47 +293,58 @@ Electron API 使用面统计（`main/app.js` 892KB 内）：
 
 ---
 
-### 结论 8 **[已实测]**：B 站 PC 播放器**不是 MSE**（这一条推翻了此前的关键假设）
+### 结论 8 **[已撤回 · 原判断完全错误]**：B 站 PC 播放器**就是 dash.js + MSE + blob URL**
 
-我原本以为 B 站走 DASH + MSE、`<video src>` 是 blob URL，那会是 ArkWeb 路线的死穴。
-**实测推翻了这个假设**：
+> 🔴 **本节是 2026-12-08 16:0x 返工重写的。原文判定完全反了，已整条撤回。**
+> **错因**：我用 `glob.glob('*.js')` 只扫了 `render/assets/` **顶层**，漏掉了
+> `render/assets/lib/core.js`（**10,097,755 B** 的播放器本体）和 `live2d/`、`es/` 子目录。
 
-扫描 `render/assets` 全部 79 个 bundle：
+**实测（asar 权威副本，非磁盘副本）：**
 
-| 关键词 | 出现次数 |
+| 位置 | 大小 | `new MediaSource` | `addSourceBuffer` | `SourceBuffer` | `dashjs` | `__dashjs_factory_name` |
+|---|---|---|---|---|---|---|
+| **`render/assets/lib/core.js`** | **10,097,755 B** | **1** | **2** | **58** | **157** | **117** |
+| 其余 81 个 bundle 合计 | — | 0 | 0 | 1 | 0 | 0 |
+
+**关键代码（`core.js` 内）：**
+```js
+createMediaSource: function(){
+  ... return "MediaSource" in window ? new MediaSource : ... ;
+},
+attachMediaSource: function(e,t){
+  var i = window.BwpMediaSource && e instanceof window.BwpMediaSource && e.createObjectURL
+        ? e.createObjectURL()
+        : window.URL.createObjectURL(e);
+  t.setSource(i), i;   // ← 设置 blob: URL
+}
+```
+
+`__dashjs_factory_name` 出现 **117 次** —— 这是 **dash.js 框架的标志性字符串**，不可能误判。
+
+**四条独立佐证，证明这份就是 B 站播放器内核：**
+
+| 证据 | 值 |
 |---|---|
-| `new MediaSource` | **0** |
-| `addSourceBuffer` | **0** |
-| `MediaSource.isTypeSupported` | 2（**仅能力探测，不创建**） |
-| `m3u8` / `.flv` / `hls.js` / `dash.js` | **0** |
+| `BwpElement` / `BwpMediaSource`（B 站自研播放器类名） | 7 / 6 |
+| `__ENABLE_WASM_PLAYER__`（B 站 WASM 播放开关） | 11 |
+| `MediaPlayer` / `switchPlayAt` / `getFakeCurrentTimePrefix` | 19 / 5 / 3 |
+| **`main/app.js` 常量 `PLAYER_DEFAULT_PATH = "./assets/lib/core.js"`** | **直接指向它** |
+| 我们自己的 preload 补丁注释里早写过「B 站播放器用 HTML5 Fullscreen API（`render/assets/lib/core.js` 的 `requestFullscreen/exitFullscreen`）」 | **我们早就知道它是播放器** |
 
-真正的播放器是这样加载的（`player.*.js` 内）：
-```js
-const {playerSrc, playerExpInfo} = Es("system/getPlayerInfo");
-const bo = document.createElement("script");
-bo.src = playerSrc;
-document.querySelector("head").appendChild(bo);
-```
+**⇒ 三条结论：**
 
-主进程 `handleGetPlayerInfo()` 返回：
-```js
-{ playerSrc: this.configService.localServer + "/player/core.js?id=…&token=" + APP_HASH_CODE,
-  playerExpInfo: … }
-```
+1. **B 站 PC 播放器确实走 dash.js + MSE + `blob:` URL。** 原判断方向完全反了。
+2. **`core.js` 就在本地 asar 里**（`PLAYER_DEFAULT_PATH` 是 fallback，运行时可能拉服务端更新版，
+   但本地必定有一份）。原来说「不在本地 asar 里」也错了。
+3. **这个错误影响巨大**：
+   > **[alternatives.md §3.3(A)](2026-12-08-libelectron-alternatives.md) 里关于 MSE 的担忧是对的，不该被推翻。**
+   > **「MSE 接管」恰恰是路线 C（ArkWeb 重写）最硬的死穴，不是「不是必答题」。**
+   > 路线 C 的成本里必须重新计入 MSE 接管这一项。
 
-⇒ **播放器核心 `core.js` 是运行时从 B 站服务端下发的，不在本地 asar 里。**
-⇒ 「MSE 接管」这个文档空洞**不是路线 C 的必答题**（但也不是完全没风险，见未验证事项）。
-
-**核验方式**：
-```bash
-cd codes/bilibili-electron-HarmonyOS/web_engine/src/main/resources/resfile/resources/app/render/assets
-python3 -c "
-import glob
-for kw in ['new MediaSource','addSourceBuffer']:
-    n=sum(open(f,'r',errors='replace').read().count(kw) for f in glob.glob('*.js'))
-    print(kw, n)
-"
-```
+**历史教训（进 PLAYBOOK 候选）**：
+> 扫描前端资源必须用 **asar 权威副本 + 递归**（`find`/`glob('**/*.js')`），
+> **绝不能用 `glob('*.js')` 只扫顶层** —— B 站把最重要的 10MB 播放器放在了 `lib/` 子目录里。
+> 我这次踩的就是这个坑，代价是一整条结论方向性错误。
 
 ---
 
@@ -375,19 +436,37 @@ https://gitcode.com/CPF-Electron/Electron/releases/download/v34.8.6/v34.8.6-2026
 **我们现用：`132.0.6834.161`。**
 **⇒ 同主版本（132）、同 patch 线（6834）。结论 4 的推理成立。**
 
-**（c）⚠️ 但有一个新的重要发现：这个仓库只有 Electron 运行时，没有 ArkTS 壳工程**
+**（c）🔴 [已统一口径 · 原稿在此处说过三种互相矛盾的答案] 壳工程到底在不在？**
 
-实查该仓库根目录：`docs / patches / res / resources / src / build_all.sh / electron_build.sh / get_chromium_132.sh / chromium_pinned.xml`
+> **本节 2026-12-08 16:0x 重写。原稿 L21/L384/L740 三处说法不一致，回执已指出，现统一如下。**
 
-- `src/electron/` = **Electron 源码**（56 个子目录，含 `build`/`shell`/`lib`/`patches`）
-- `resources/resfile/` = 运行时资源（`resources` + `vulkan`）
-- **`electron/`、`web_engine/`、`ohos_hap/` 全部 404** ⇒ 不含我们这种 ArkTS 壳工程
+**✅ 唯一正确口径（两个事实都要说）：**
 
-**⇒ 含义（请重点核验这个判断）**：
-我们的 ArkTS 壳（`web_engine` 122 个 ets + `electron` 模块）**必须保留**，
-只能用新包里的 `libs` + `resfile` 去对位替换。
-**这也再次说明「结论 2 的 `NativeContext` 接口兼容性」是唯一真正的不确定点** ——
-因为壳不动，接口必须对得上。
+| 对象 | 有没有壳 | 依据 |
+|---|---|---|
+| **源码仓** `CPF-Electron/Electron@v34.0.2-openharmony` | **❌ 没有** | 根目录实查：`docs / patches / res / resources / src / build_all.sh / electron_build.sh / get_chromium_132.sh / chromium_pinned.xml`；`electron/`、`web_engine/`、`ohos_hap/` **全部 404** |
+| **预编译 zip** `v34.8.6-20260929.1-release.zip` | **✅ 有，完整一套** | 解包实测：`libelectron/ohos_hap/`（`AppScope`+`build-profile.json5`+`electron/`+`web_engine/`+`docs/`），`web_engine/src/main/ets` 下 **134 个 ets/ts** |
+
+**壳是怎么来的？—— 由 `patches/electron.patch` 生成，不是不存在。**
+
+`override_files.sh` 原文（已实测）：
+```bash
+# --- chromium 侧 OHOS 适配补丁(会创建 src/ohos/app/ohos_hap 工程结构)---
+if ! git apply ... patches/electron.patch; then ...
+```
+`prepare_hap_resources.sh` 原文：
+```bash
+HAP_PROJECT="$ROOT/src/ohos/app/ohos_hap"
+```
+
+**⇒ 所以完整链条是**：
+`源码仓（无壳）` --`override_files.sh` 应用 `patches/electron.patch`--> `src/ohos/app/ohos_hap（生成壳）`
+--`prepare_hap_resources.sh` 拷 so + resfile--> `可打包的 HAP 工程` --打包--> `release zip（含壳）`
+
+**⇒ 对执行的准确影响：**
+1. **我们拿到的是含壳的预编译包** → **可以直接做三方合并**，不必去 patch 里抠壳源码。
+2. 我们的 ArkTS 壳（`web_engine` 126 个 ets/ts + `electron` 模块）**保留**，只把有差异的部分对位合并。
+3. `NativeContext` 接口兼容性**仍是核心**（已 diff，见下一节）。
 
 **（d）仓库性质修正**
 
@@ -518,53 +597,75 @@ registerLifecycle: () => void;               ← 完全相同
 
 **⇒ 工作量结论：小。改 1 个调用点 + 可能补几个可选回调。不是「重写适配层」。**
 
-### D. ⭐⭐ 音频输出路径**被重写过**（这是最有价值的信息）
+### D. 🔴 **[已返工 · 原判断被推翻]** 音频：只有「微调」，**不是重写**
 
-**旧包的音频实现**：`OHOSAudioOutputStream`（5 处符号），无初始化检查链。
+> **本节 2026-12-08 16:0x 重写。原写「音频输出路径被重写过」是错的，证据链已被回执逐字节推翻。**
 
-**新包的音频实现**：
-- `OHOSAudioOutputStream` **完全消失**（0 处）
-- 新增完整的 `[AudioStream]` 初始化错误检查链：
-  ```
-  [AudioStream] parameters_ is not initialized
-  [AudioStream] audio_stream_builder_ is not initialized
-  [AudioStream] failed to OH_AudioStreamBuilder_SetChannelCount, result:
-  [AudioStream] failed to OH_AudioStreamBuilder_SetRendererInfo, result:
-  [AudioStream] failed to OH_AudioStreamBuilder_SetRendererCallback, result:   ← ★ 关键
-  [AudioStream] failed to OH_AudioStreamBuilder_SetFrameSizeInCallback, result:
-  [AudioStream] failed to OH_AudioStreamBuilder_SetSamplingRate, result:
-  [AudioStream] failed to OH_AudioStreamBuilder_SetLatencyMode, result:
-  [AudioStream] failed to OH_AudioStreamBuilder_SetRendererOutputDeviceChangeCallback, result:
-  [AudioStream] OH_AudioRenderer_SetIndependentAudioSessionStrategy API not exist.
-  [AudioStream] failed to OH_AudioRenderer_SetIndependentAudioSessionStrategy, result:
-  AudioRenderer Release failed, result:
-  AudioFrame cannot hold resampled data.
-  AudioRendererOnInterruptEvent
-  ```
-- 音频解码器整体重写：`[WiseplayDRM]` 前缀 → `[AudioDecoder]` 前缀
+**❌ 原证据链作废：`[AudioStream]` 初始化检查链，旧包本来就全有**
 
-**★ 重点解读**：`OH_AudioStreamBuilder_SetRendererCallback` 这一项**带错误检查**。
-我们现在的崩溃是 `PumpSamples failed, callback_ is nullptr` —— **就是 renderer callback 为空**。
-新包对这个设置**加了返回码检查**，说明官方正好动过这块。
+回执拿我们**现在跑的旧包**（163,343,192B）逐字节实测：
 
-### E. ⚠️ 但「`callback_ is nullptr`」这个错误字符串**仍然存在**
+| 字串 | 旧包实测 | 我原来的说法 | 判定 |
+|---|---|---|---|
+| `[AudioStream]` 前缀 | **9 处** | 称"新包新增的重写证据" | ❌ **旧包就有** |
+| `[AudioStream] parameters_ is not initialized` | **1 处** | 称新包新增 | ❌ |
+| `[AudioStream] audio_stream_builder_ is not initialized` | **1 处** | 称新包新增 | ❌ |
+| `failed to OH_AudioStreamBuilder_SetChannelCount` | **1 处** | 称新包新增 | ❌ |
+| `failed to OH_AudioStreamBuilder_SetRendererInfo` | **1 处** | 称新包新增 | ❌ |
+| **`failed to OH_AudioStreamBuilder_SetRendererCallback`** | **1 处** | **★标为"新包新增·最关键"** | ❌ **旧包就有** |
+| `failed to OH_AudioStreamBuilder_SetFrameSizeInCallback` | **1 处** | 称新包新增 | ❌ |
+| `failed to OH_AudioStreamBuilder_SetSamplingRate` | **1 处** | 称新包新增 | ❌ |
+| `failed to OH_AudioStreamBuilder_SetLatencyMode` | **1 处** | 称新包新增 | ❌ |
+| `failed to OH_AudioStreamBuilder_SetRendererOutputDeviceChangeCallback` | **1 处** | 称新包新增 | ❌ |
+| `OH_AudioRenderer_SetIndependentAudioSessionStrategy` | **0** | 称新包新增 | ⭕ 未推翻 |
+| `AudioRenderer Release failed` | **0** | 称新包新增 | ⭕ 未推翻 |
+| `AudioFrame cannot hold resampled data` | **0** | 称新包新增 | ⭕ 未推翻 |
 
-二进制实测（Python 逐字节搜，绕过 `strings` 阈值）：
+**⇒ 前 10 条全部被推翻**：那套 `[AudioStream]` 初始化检查链**在我们现在跑的旧包里一字不差全都有**。
+拿它当"官方重写了音频"的证据，**根本不成立**。
 
-| 字符串 | 旧包 | 新包 |
-|---|---|---|
-| `PumpSamples` | 4 | 5 |
-| `callback_ is nullptr` | **2** | **1** |
-| `audio_renderer_ is nullptr` | 0 | **1**（新增） |
-| `ohos audio render error happened` | 1 | 1 |
+**✅ 真·新增的只有 3 条**（这三条不足以支撑"重写"）：
+`OH_AudioRenderer_SetIndependentAudioSessionStrategy` / `AudioRenderer Release failed` /
+`AudioFrame cannot hold resampled data`
 
-**⇒ 诚实的结论：**
-- **不能说「音频崩溃已修复」** —— 错误字符串还在
-- **但确实动过**：错误分支从 2 个减到 1 个，且新增了 `audio_renderer_ is nullptr` 这个更精确的判据，
-  加上 `SetRendererCallback` 的返回码检查
-- **只能真机实测才能定论**
+**❌ 我另外发现的、比原稿更严重的误导：类名「消失」其实是「改名」**
 
-**这正是我上一轮标记为"最不确定"的那一条，现在有了更细的证据，但依然没有确凿答案。**
+| 字符串 | 旧包 | 新包 | 真相 |
+|---|---|---|---|
+| `OHOSAudioOutputStream` | **5** | **0** | ← 我据此说"完全消失" |
+| `OhosAudioOutputStream` | **0** | **6** | ← **同一份代码，只是大小写规范了** |
+| `ohos_audio_output_stream`（源文件名） | 1 | 1 | 未变 |
+
+**⇒ `OHOSAudioOutputStream` 根本没消失，只是重命名成 `OhosAudioOutputStream`。
+原稿"完全消失"的说法是误导，我在此更正。**
+
+**✅ 唯一实质变化：`PumpSamples` 失败路径多加了一个判据**
+
+| 字符串 | 旧包 | 新包 | 判定 |
+|---|---|---|---|
+| `PumpSamples failed, callback_ is nullptr` | **2** | **1** | ← **我们的崩溃串，没修掉** |
+| `PumpSamples failed, audio_renderer_ is nullptr` | **0** | **1** | ✅ **真·新增** |
+| `weak_media_session_ is nullptr. Exit PumpSamples.` | 1 | 1 | 未变 |
+| `Not a focus preemption scenario. Exit PumpSamples.` | 1 | 1 | 未变 |
+
+**解读**：新包把 `PumpSamples` 的失败原因拆成两个分支（`audio_renderer_` 为空 / `callback_` 为空），
+**属于诊断粒度变细**，不是重写，**更不能推出"崩溃已修"**。
+
+### E. ⚠️ 音频结论（以此为准）
+
+> **新包对音频只有「微调」：类名大小写规范 + `PumpSamples` 多加一个错误分支。**
+> **没有重写，也没有证据表明修好了 `PumpSamples ... callback_ is nullptr` 崩溃。**
+
+**⇒ 对方案的直接影响（重要）：**
+- **不要把「治好音频崩溃」当成换运行时的预期收益。**
+- 换运行时的价值只能写在：**有维护方 / 可提 issue / 可跟版本 / 崩溃可观测（Crashpad）**。
+- 音频崩溃能否解决，**仍只能真机实测**；而且从二进制证据看，**大概率不会自己好**。
+
+**分开计数（原稿把两种串混算了）：**
+| 字符串 | 旧包 | 新包 | 备注 |
+|---|---|---|---|
+| `audio_renderer_ is null` | 2 | 2 | 不同字符串，不能和 `nullptr` 合并 |
+| `audio_renderer_ is nullptr` | 0 | 1 | 真·新增（注意 `is nullptr` 包含 `is null`，计数会重叠，必须分开写） |
 
 ### F. 运行时资源文件：同源但非同一次构建
 
@@ -696,7 +797,7 @@ components/WebWindowNode.ets             utils/KVStore.ets
 | `electron/libs/arm64-v8a/libelectron.so` | 同 | **替换** |
 | `electron/libs/arm64-v8a/libadapter.so` | 同 | **替换** |
 | `electron/libs/arm64-v8a/libffmpeg.so` | 同 | **替换** |
-| `electron/libs/arm64-v8a/libc++_shared.so` | 同 | ⚠️ 新包**没有**这个文件 → **保留我们的** |
+| `electron/libs/arm64-v8a/libc++_shared.so` | 同 | ⚠️ **新包 release 的 `libs/` 里没有这个文件**，但 `prepare_hap_resources.sh` 会从 `src/ohos_sdk` 拷一份进去。**我们保留自己的**，但需确认 ABI 一致 |
 | `web_engine/src/main/resources/resfile/icudtl.dat` | 同 | **替换** |
 | `.../chrome_100_percent.pak` / `chrome_200_percent.pak` | 同 | **替换**（内容相同，换了也无害） |
 | `.../resources.pak` / `snapshot_blob.bin` / `v8_context_snapshot.bin` | 同 | **替换**（必须配套） |
@@ -715,7 +816,7 @@ components/WebWindowNode.ets             utils/KVStore.ets
 
 ## 四、建议的执行顺序（核验通过后由 bug 线做）
 
-> ⚠️ 与上一版相比有调整：因为**新包不含 ArkTS 壳工程**（见 §三-1c），
+> ⚠️ 与上一版相比有调整：因为**新包含壳、但我们只做「保留自己的壳 + 对位替换运行时」**（见 §三-1c 统一口径），
 > 所以是「**保留我们的壳，只替换 libs + resfile**」，不是「整套换壳」。
 
 | 步 | 动作 | 产出 | 预计 |
@@ -737,7 +838,7 @@ components/WebWindowNode.ets             utils/KVStore.ets
 1. **`app.asar` 全程不动** —— 新运行时若跑得起来，我们的 7 个补丁文件应当是兼容的。
 2. **`resfile` 必须整套换** —— `icudtl.dat` / `snapshot_blob.bin` / `v8_context_snapshot.bin` /
    `resources.pak` 与 V8/ICU 版本强绑定，混用必崩（判断，未实测反例）。
-3. **ArkTS 壳（`web_engine` 122 个 ets + `electron` 模块）保持不变** —— 新包不含壳，也没必要换。
+3. **ArkTS 壳（`web_engine` 126 个 ets/ts + `electron` 模块）保留** —— 新包虽有壳（134 个文件），但**我们只对位合并有差异的部分**，不做整壳替换。
 4. **`libelectron.so` / `libadapter.so` / `libffmpeg.so` / `libc++_shared.so` 四个一起换** ——
    `libadapter.so` 是 `libelectron.so` 的 NEEDED 依赖，版本必须配套。
 
@@ -780,21 +881,36 @@ components/WebWindowNode.ets             utils/KVStore.ets
 **请复核**：如果只换 `libelectron.so` + `libadapter.so` 而保留旧 `resfile`，能否启动？
 （如果能，替换步骤可以简化很多。）
 
-### Q3. ⭐ 如果活跃维护的构建也修不了音频崩溃，方案价值如何重估？
+### Q3. ⭐⭐ [🔴 已按回执重估] 如果活跃维护的构建也修不了音频崩溃，方案价值如何重估？
 
-**这是我最想让主对话复核的判断。**
+**回执判我「前提被推翻」—— 我接受，并重估如下。**
 
-我的评估是「仍有价值」，理由：
-- 有明确维护方（能提 issue、能跟版本）
-- 崩溃可观测（新版有 Crashpad dmp / 崩溃上报链）
-- 未来可升级（132 → 138 → 144，不用再困在 2026-03 的停更版本）
-- 补丁可以从「绕缺陷」转为「补功能」
+原判断的错处：我把「音频可能被重写」当成价值依据之一。**现在这条已被推翻**（见 §三之二 D/E），
+所以重估时必须**把音频修复彻底从预期收益里划掉**：
 
-**但也可能过于乐观**。如果音频崩溃是 Chromium OHOS 适配层的系统性缺陷（而非这一份构建的问题），
-那换运行时**只是在换一个同样会崩的东西**，只是换了个能提 issue 的地方。
+| 价值点 | 原判断 | 重估后 |
+|---|---|---|
+| ~~治好音频崩溃~~ | ~~可能治好~~ | **❌ 划掉。二进制证据显示大概率不会自己好** |
+| 有明确维护方（能提 issue / 跟版本） | 有 | ✅ **保留，这是最主要的价值** |
+| 崩溃可观测（Crashpad dmp / 崩溃上报） | 有 | ✅ **保留**（新版 Crashpad 符号 221 处，与旧包同量级） |
+| 未来可升级（132 → 138 → 144） | 有 | ✅ **保留，但优先级低于前两条** |
+| 补丁从「绕缺陷」转为「补功能」 | 有 | ⚠️ **降级**：音频缺陷绕不过去的话，补丁还得继续绕 |
 
-**请复核**：这个判断是否成立？如果主对话认为「修不了音频就等于没换」，那路线 A 的优先级要下调，
-应该先做路线 C（ArkWeb）的 Phase 0 实验来作对比。
+**⇒ 重估结论（请复核这个新判断）**：
+> **换运行时的真实价值 = 「把不可维护的黑盒换成可维护的构建」，而不是「修好音频」。**
+> 具体讲就是三条：① 出问题能提 issue、能跟版本；② 崩溃有 dmp 可查（现在只能靠 grep hilog）；
+> ③ 未来能升级内核。
+>
+> **音频崩溃在换与不换之间大概率都还在。** 如果它才是主人的真实痛点，
+> 那么**换运行时解决不了它** —— 那条路只能靠：改 asar 侧绕过（我们已有的 `guard v16` 位置恢复）、
+> 或换应用形态（官方鸿蒙客户端）。
+
+**⇒ 对路线优先级的直接影响**：
+- 路线 A **仍应做**，但**理由从「治音频」改为「换掉不可维护的构建」**；
+- 如果主对话/主人认为「治不好音频 = 没意义」，那路线 A 优先级要下调，
+  转而评估：**是否接受现状（继续打补丁）+ 期待官方鸿蒙客户端**。
+- **不建议**因此转路线 C（ArkWeb 重写）—— 因为 MSE 死穴（已确认真实存在）+ 主进程 895KB 重写，
+  代价高出两个数量级（见 Q3 附注与 alternatives 的路线对比）。
 
 ### Q4. 主人原话「linux 那个项目能不能拿来用」我理解对了吗？
 
@@ -815,7 +931,7 @@ Linux 的 Electron 二进制是 glibc/ELF 的 x86/arm64，**不能直接在鸿�
 
 **请复核**：先下包还是先 clone 源码？
 
-### Q6. 【新增】新包不含 ArkTS 壳工程，是否影响方案？
+### Q6. 【已结案】壳工程到底在不在？是否影响方案？
 
 **本轮新发现**：`CPF-Electron/Electron` 仓库里 `electron/`、`web_engine/`、`ohos_hap/` 全部 404。
 它只有 `src/electron/`（Electron 源码）+ `resources/resfile/`（运行时资源）。
@@ -832,7 +948,42 @@ Linux 的 Electron 二进制是 glibc/ELF 的 x86/arm64，**不能直接在鸿�
 
 ## 五之二、⚠️ 我必须声明的两点自我限制
 
-### 限制 1：**348MB 包在本机下不完（实测 ~20KB/s）**
+### ✅ 限制 1 [已解除 · 产物位置已记录]：**348MB 包已下完并解包，审计链闭环**
+
+> **本节 2026-12-08 16:0x 重写。原写「下不完 ~20KB/s」已过时 —— 主人换了网络后 26 秒下完。**
+
+**产物位置（审计用，请勿删）：**
+```
+$HOME = /data/storage/el2/base/haps/entry/files
+
+$HOME/cpf_probe/v3486.zip                       ← 348,924,781 B（精确匹配）
+$HOME/cpf_probe/libelectron_132.tar.gz          ← 352,357,512 B（zip 内层）
+$HOME/cpf_probe/libelectron/ohos_hap/           ← 解包后的完整壳工程
+$HOME/cpf_probe/libelectron/lib.unstripped/     ← 未 strip 的调试库
+```
+
+**⚠️ 回执说「本机没有那个包」，根因是检索方法：`find / -xdev` 无法跨越文件系统。**
+
+实测证据：
+```
+stat -c "%d %n" /                                          → 14 /
+stat -c "%d %n" /data/storage/el2/base/haps/entry/files     → 66699 ...
+```
+**`/` 是设备 14，`$HOME` 是设备 66699 —— 不同文件系统。`-xdev`（不跨 fs）物理上跳不过去，
+所以那两个 `find` 必然返回空。** 这不是产物不存在，是检索口径的问题。
+
+**复现命令（不用 -xdev）：**
+```bash
+ls -la $HOME/cpf_probe/
+stat -c %s $HOME/cpf_probe/v3486.zip          # 应为 348924781
+stat -c %s $HOME/cpf_probe/libelectron/ohos_hap/electron/libs/arm64-v8a/libelectron.so  # 166750776
+stat -c %s $HOME/cpf_probe/libelectron/ohos_hap/electron/libs/arm64-v8a/libadapter.so   # 7669536
+stat -c %s $HOME/cpf_probe/libelectron/ohos_hap/electron/libs/arm64-v8a/libffmpeg.so    # 2181544
+```
+
+**⇒ 原「限制 1」整段作废，下面保留原始记录仅供追溯：**
+
+### 限制 1（历史记录 · 已过时）：348MB 包在本机下不完
 
 **这是本轮最大的执行障碍，必须如实说明。**
 
@@ -881,6 +1032,96 @@ ohos_sdk.gni
 ⇒ **目标 SDK 是 `ohos-sdk-linux-6.1.1.125`（API 6.1.1）**。
 对照我们 `build-profile.json5` 现在用的 `compileSdkVersion 26.0.1` —— 需要核对这两个口径是否对得上，
 **这会影响能否直接复用我们现有的 DevEco 构建配置**（未验证，列入待核验）。
+
+---
+
+## 五之三、🔁 全部「实测」数字的复现命令（审计闭环）
+
+> **回执说「本机没有那个包」。这是检索口径问题，不是产物不存在。**
+> 下面每条都能在当前机器上跑出本文档里的数字。
+
+```bash
+# ── 0. 产物位置 ─────────────────────────────────────
+export HOME=/data/storage/el2/base/haps/entry/files
+ls -la $HOME/cpf_probe/
+#   v3486.zip                  348,924,781 B
+#   libelectron_132.tar.gz     352,357,512 B
+#   libelectron/               解包后的壳工程
+
+# ── 1. 运行时库精确大小（§三之二 H）──────────────
+L=$HOME/cpf_probe/libelectron/ohos_hap/electron/libs/arm64-v8a
+stat -c '%s %n' $L/libelectron.so $L/libadapter.so $L/libffmpeg.so
+#   166750776 libelectron.so
+#    7669536 libadapter.so
+#    2181544 libffmpeg.so
+
+# ── 2. 内核版本（§三之二 A）──────────────────────
+strings -n 6 $L/libelectron.so | grep -E '^Chrome/[0-9]' | sort -u
+#   Chrome/132.0.6834.161   ← 与我们逐字符相同
+
+# ── 3. NativeContext 接口（§三之二 C）──────────────
+python3 - <<'EOF'
+import re
+HOME='/data/storage/el2/base/haps/entry/files'
+def seg(p):
+    d=open(p,encoding='utf-8',errors='replace').read()
+    i=d.find('export interface NativeContext'); j=d.find('\n}',i)
+    return d[i:j+2]
+n=seg(HOME+'/cpf_probe/libelectron/ohos_hap/web_engine/src/main/ets/interface/CommonInterface.ts')
+o=seg('/storage/Users/currentUser/Documents/codes/bilibili_hmos/codes/bilibili-electron-HarmonyOS/web_engine/src/main/ets/interface/CommonInterface.ts')
+print('new',len(n),'members',len(re.findall(r'^\s+(\w+)\s*:',n,re.M)))
+print('old',len(o),'members',len(re.findall(r'^\s+(\w+)\s*:',o,re.M)))
+EOF
+#   new 3619 members 60 / old 2776 members 44
+
+# ── 4. 壳工程差异 13/5/53/68（§三之二 I）──────────
+NEW=$HOME/cpf_probe/libelectron/ohos_hap/web_engine/src/main/ets
+OLD=/storage/Users/currentUser/Documents/codes/bilibili_hmos/codes/bilibili-electron-HarmonyOS/web_engine/src/main/ets
+(cd $NEW && find . -name '*.ets' -o -name '*.ts' | sort) > /tmp/n.txt
+(cd $OLD && find . -name '*.ets' -o -name '*.ts' | sort) > /tmp/o.txt
+echo "新独有 $(comm -23 /tmp/n.txt /tmp/o.txt | wc -l) / 我们独有 $(comm -13 /tmp/n.txt /tmp/o.txt | wc -l)"
+#   新独有 13 / 我们独有 5
+
+# ── 5. 音频字符串（§三之二 D/E，硬伤1）────────────
+python3 - <<'EOF'
+HOME='/data/storage/el2/base/haps/entry/files'
+OLD='/storage/Users/currentUser/Documents/codes/bilibili_hmos/codes/bilibili-electron-HarmonyOS/electron/libs/arm64-v8a/libelectron.so'
+for tag,p in [('NEW',HOME+'/cpf_probe/libelectron/ohos_hap/electron/libs/arm64-v8a/libelectron.so'),('OLD',OLD)]:
+    d=open(p,'rb').read(); print('==',tag)
+    for s in ['[AudioStream]','OHOSAudioOutputStream','OhosAudioOutputStream',
+              'PumpSamples failed, callback_ is nullptr',
+              'PumpSamples failed, audio_renderer_ is nullptr']:
+        print('  %-46s %d'%(s,d.count(s.encode())))
+EOF
+#   OLD: [AudioStream] 9 / OHOSOutput 5 / OhosOutput 0 / callback_ 2 / audio_renderer_ nullptr 0
+#   NEW: [AudioStream] 9  ← 证明「新包独有」不成立
+#        OHOSOutput 0 / OhosOutput 6  ← 是改名不是消失
+#        callback_ 1 / audio_renderer_ nullptr 1
+
+# ── 6. B 站是 MSE（结论8撤回依据，硬伤2）──────────
+python3 - <<'EOF'
+import json,struct
+p='/storage/Users/currentUser/Documents/codes/bilibili_hmos/codes/bilibili-electron-HarmonyOS/web_engine/src/main/resources/resfile/resources/app.asar'
+raw=open(p,'rb').read(); hs=struct.unpack('<I',raw[12:16])[0]
+hdr=json.loads(raw[16:16+hs].decode('utf-8')); ds=16+hs
+def walk(n,pr=''):
+    for k,v in n.items():
+        if 'files' in v: yield from walk(v['files'],pr+k+'/')
+        else: yield pr+k,v
+M={}
+for n,v in walk(hdr['files']): M[n]=v
+e=M['render/assets/lib/core.js']; print('core.js',e['size'])
+t=raw[ds+e['offset']:ds+e['offset']+e['size']].decode('utf-8','replace')
+for k in ['new MediaSource','addSourceBuffer','__dashjs_factory_name']: print(k,t.count(k))
+EOF
+#   core.js 10097755 / new MediaSource 1 / addSourceBuffer 2 / __dashjs_factory_name 117
+
+# ── 7. .text 段（P1-1）────────────────────────────
+readelf -SW /storage/Users/currentUser/Documents/codes/bilibili_hmos/codes/bilibili-electron-HarmonyOS/electron/libs/arm64-v8a/libelectron.so | grep ' .text '
+#   7837894 = 126,056,596
+```
+
+**⇒ 如果上面任何一条跑不出文档里的数，请直接判我返工。**
 
 ---
 

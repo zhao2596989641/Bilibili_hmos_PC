@@ -342,6 +342,113 @@ Last-Modified: Wed, 28 Oct 2026 11:51:46 GMT
 
 ---
 
+
+---
+
+## 四之二、🔴 重要更正与实测数字留档（2026-12-08 16:0x 补）
+
+> **本节存在的原因有两个**：
+> ① 原稿有两条结论方向性错误，已撤回（见下）；
+> ② 预编译包的关键数字原先只记录在 handoff 里，**本文件查无**，审计链不闭环。现落档于此。
+
+### A. ❌ 撤回：原「B 站播放器不是 MSE」判定**完全反了**
+
+原稿结论「B 站播放器不走 MSE、`core.js` 不在本地 asar」是错的。
+**错因**：扫描用了 `glob.glob('*.js')`，**只扫 `render/assets/` 顶层**，漏掉子目录。
+
+**实测（asar 权威副本）：**
+| 位置 | 大小 | `new MediaSource` | `addSourceBuffer` | `SourceBuffer` | `dashjs` | `__dashjs_factory_name` |
+|---|---|---|---|---|---|---|
+| **`render/assets/lib/core.js`** | **10,097,755 B** | **1** | **2** | **58** | **157** | **117** |
+| 其余 81 个 bundle | — | 0 | 0 | 1 | 0 | 0 |
+
+`__dashjs_factory_name` 117 次 = **dash.js 框架标志性字符串**，不可能误判。
+另有 `BwpMediaSource`×6、`__ENABLE_WASM_PLAYER__`×11、`switchPlayAt`×5 佐证这是 B 站播放器内核。
+`main/app.js` 里 `PLAYER_DEFAULT_PATH = "./assets/lib/core.js"` 直接指向它。
+
+**⇒ B 站 PC 播放器 = dash.js + MSE + `blob:` URL，这是事实。**
+**⇒ 原稿据此推出的「MSE 接管不是路线 C 必答题」作废；§3.3(A) 的 MSE 死穴判断恢复有效。**
+**⇒ 路线 C（ArkWeb 重写）的成本里必须计入 MSE 接管。**
+
+**另修一个统计口径**：`render/assets` 下 JS 是 **顶层 80 / 含子目录 82**（不是 79）。
+
+### B. ❌ 撤回：原「音频输出路径被重写」判断不成立
+
+证据链被推翻：`[AudioStream]` 初始化检查链（含 `SetRendererCallback` 返回值检查）
+**在我们现在跑的旧包里一字不差全都有**（`[AudioStream]` 前缀 9 处）。
+
+**真·新增只有 3 条**：`OH_AudioRenderer_SetIndependentAudioSessionStrategy` /
+`AudioRenderer Release failed` / `AudioFrame cannot hold resampled data`。
+
+**另发现一个更深的误导**：`OHOSAudioOutputStream` 不是「消失」，是**改名**成 `OhosAudioOutputStream`
+（旧 5 / 新 0 → 旧 0 / 新 6）。同一份代码，只改了大小写。
+
+**音频唯一实质变化**：`PumpSamples failed, audio_renderer_ is nullptr` 旧 0 → 新 1（多加一个错误分支），
+而**我们的崩溃串 `PumpSamples failed, callback_ is nullptr` 旧 2 → 新 1，没修掉**。
+
+**⇒ 换运行时不要押注「治好音频」。价值只能写在「有维护方 / 可提 issue / 可跟版本 / 崩溃可观测」。**
+
+### C. 预编译包实测数字留档（供审计复核）
+
+包：`v34.8.6-20260929.1-release.zip`（348,924,781 B，HTTP 200 可匿名下载）
+解包：zip 内是 `libelectron_132.tar.gz`（352,357,512 B），再解开得 `libelectron/`。
+
+**产物位置（本机）**：`$HOME/cpf_probe/`（`$HOME=/data/storage/el2/base/haps/entry/files`）
+
+| 项 | 值 |
+|---|---|
+| `libelectron.so` | **166,750,776 B** |
+| `libadapter.so` | **7,669,536 B**（旧 1,586,024，近 5 倍） |
+| `libffmpeg.so` | **2,181,544 B**（旧 2,181,528） |
+| 内核版本 | **`Chrome/132.0.6834.161`**（与我们**逐字符相同**） |
+| Electron 版本串 | `0.0.0-no-git-tag-found`（也相同） |
+| `NativeContext` 接口段 | **3,619 B / 60 成员**（旧 2,776 B / 44 成员） |
+| 壳工程文件数 | **134**（旧 126） |
+| 壳文件集差异 | **新独有 13 / 我们独有 5 / 共有相同 53 / 共有不同 68** |
+| 目标 SDK | `ohos-sdk-linux-6.1.1.125` |
+| `compatibleSdkVersion` | `6.0.0(20)`（与我们相同） |
+
+**接口 diff（`NativeContext` 44 → 60）：**
+- ✅ `runBrowser` / `BrowserDestroyed` / `registerLifecycle` **签名完全相同**
+- 🔴 **删除 1 个**：`runOtherProcessType` → 被 `runArkProcess(entryParams, fdsFrom, fdsTo)` 取代
+- ➕ 新增 17 个，全是**可选回调**（折叠屏、继承恢复、托盘退出、JIT 开关等）
+
+**⇒ 必须改的只有 1 个文件**：`web_engine/src/main/ets/process/WebChildProcess.ets`
+（新包给了现成写法，12 行）
+
+**resfile 对比（同源、非同一次构建）：**
+| 文件 | 结果 |
+|---|---|
+| `icudtl.dat` / `chrome_100_percent.pak` / `chrome_200_percent.pak` | ✅ **逐字节相同** |
+| `v8_context_snapshot.bin` / `resources.pak` / `snapshot_blob.bin` | ❌ 不同 |
+
+**⇒ 必须整套换 resfile，不能混用。**
+
+### D. 壳工程到底在不在 —— 统一口径
+
+| 对象 | 有壳？ |
+|---|---|
+| **源码仓** `CPF-Electron/Electron@v34.0.2-openharmony` | **❌ 没有**（`ohos_hap/` 404） |
+| **预编译 zip** `v34.8.6-20260929.1-release.zip` | **✅ 有，完整一套**（`libelectron/ohos_hap/`） |
+
+壳由 `patches/electron.patch` **生成**，不是不存在：
+`override_files.sh` 原文注释「会创建 `src/ohos/app/ohos_hap` 工程结构」。
+
+**⇒ 我们拿到的预编译包含壳，可直接做三方合并。**
+
+### E. 🆕 官方实战知识（值得进 PLAYBOOK）
+
+`prepare_hap_resources.sh` 官方原文注释：
+
+> ```
+> # resources/resfile/resources/app 是被 electron 加载的应用目录。漏了它，
+> # electron 起来无 app 可加载 → JS 侧 app.exit(1) → appspawn 判为
+> # "Unexpected call: exit(1)" 直接 SIGABRT，表现为装到设备上启动即退出。
+> ```
+
+**⇒ 这是「装上去启动即退出」的官方解释**，直接对应我们在 `logs/` 里见过的
+`Unexpected call: exit(1)`。**「启动即退出」首查项。**
+
 ## 五、四条路线与成本判断（按推荐度排序）
 
 ### 🥇 路线 A：换成官方/社区维护的 Electron 34 鸿蒙化运行时 —— **首选**
