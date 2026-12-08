@@ -162,6 +162,8 @@
 | 12-08 13:2x | bug 修复 | diag | 耦合面实测：ArkTS 壳↔so 仅 `NativeContext` **45 个方法**；前端↔主进程仅 **40 个 IPC 通道**，桥只有 2 个方法 | 同上 §二 | 无 |
 | 12-08 13:3x | bug 修复 | diag | ⭐ 找到活跃替代品：`CPF-Electron/Electron`(MIT,54提交,2027路线图) + `Electron_CPF v34.0.2-openharmony`；**Electron 34 = Chromium `132.0.6834`，与我们同线**（官方 releases API 核实）；367MB 预编译包**实测可匿名下载** | 同上 §四、`docs/UPSTREAM.md` §一之二 | 无 |
 | 12-08 13:3x | bug 修复 | docs | 更新 `UPSTREAM.md`（补 §一之二 来源真相）、`NOTICE.md`（许可表纠正）、`STATUS.md`（§二之二 待拍板） | 上述三文件 | 无 |
+| 12-08 15:5x | 上游跟进 | review | 🔴 **核验 libelectron 交接（不通过·需返工）**：发现 4 条硬伤 —— ①「音频被重写」被推翻（`[AudioStream]` 9 条检查串**旧包全有**）②「B站不是MSE」**判反**（`lib/core.js` 10.1MB 内 dashjs 157 处/MSE 证据齐全，原扫描 `glob('*.js')` 漏了 `lib/` 子目录）③「新包含不含壳」同文档三种说法 ④「v34.8.6 实测数据」本机**全无对应物**不可复现 | [`sessions/2026-12-08-libelectron-handoff-review.md`](sessions/2026-12-08-libelectron-handoff-review.md) | 无 |
+| 12-08 15:5x | 上游跟进 | verify | ✅ **复核通过的部分**：结论1 主体（163,343,192B / 导出入 1942-1331 / Chromium `132.0.6834.161`）、结论2（GitHub API `pushed_at 2026-03-07`）、结论4 ⭐（DEPS 与 releases API 双向确认 `132.0.6834.159`）、结论6（NativeContext 44 成员 / 与上游 `27dd60f` **逐字节相同 2776B** / 40 个 IPC 通道逐个吻合）、结论7（16 个 Electron API 计数**全部一致**）、结论10（`a3365fcb` / 67-67） | 同上 §四 | 无 |
 
 ---
 
