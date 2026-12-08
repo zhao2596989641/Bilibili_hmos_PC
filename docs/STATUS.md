@@ -80,6 +80,30 @@ d2857d34 (11-28 23:04, 55/55)  fix(fs-exit v1)
 
 ---
 
+
+### 二之三、🛡️ 基线包备份（2026-12-08 17:1x，主人明确要求）
+
+> 换运行时（B 线）前，先把当前能用的基线包**备份两份**，确保随时可回退。
+
+| 项 | 值 |
+|---|---|
+| 源包 | `electron/build/default/outputs/default/electron-default-signed.hap` |
+| 大小 | **317,936,133 B** |
+| 内 asar | `a3365fcb`（`verify_hap.py` 实测一致） |
+| **备份 1（仓库内）** | `tools/backups/electron-default-signed.hap.baseline-a3365fcb` |
+| **备份 2（桌面）** | `/storage/Users/currentUser/Desktop/bilibili-HMOS-基线包-a3365fcb-20261208.hap` |
+| 三份 md5 | **全部 `81ce4ab03a3ceb2e90efbd3bd0f24b20`** ✅ |
+
+**⇒ 桌面那份可直接双击装机回退。B 线无论改成什么样，都能回到这个可用基线。**
+
+### 二之四、✅ A 线排查完成（2026-12-08 17:1x）
+
+`index.html` 那 10 个「缺失 chunk」= **假警报**，不用改代码。
+证据：真机日志实际请求的 **125/125** 个资源全在 asar 里；本地服务 `localhost:3031` 做 hash 重写，
+旧 hash 从未被请求。详见 `sessions/2026-12-08-missing-chunks-verdict.md`。
+
+**⇒ A 线已可交另一个对话审核。审核通过后进 B 线（换运行时）。**
+
 ## 三、待实机验收（按优先级，附判据）
 
 > 共通前提：**先 `verify_hap.py` 确认包内 asar 是你以为的那版**，否则结论无效。

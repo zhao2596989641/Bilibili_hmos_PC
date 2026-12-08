@@ -167,6 +167,9 @@
 
 ---
 
+| 12-08 17:1x | bug 修复 | diag | A 线排查完成：`index.html` 的 10 个「缺失 chunk」是**假警报** —— 本地服务(localhost:3031)做 hash 重写，真机日志 125/125 资源全命中 asar，从未请求旧 hash。已产出 `sessions/2026-12-08-missing-chunks-verdict.md`，技巧进 PLAYBOOK §一之二-2 | `docs/sessions/2026-12-08-missing-chunks-verdict.md` | 无 |
+| 12-08 17:1x | bug 修复 | backup | 主人要求备份当前基线包：HAP `electron-default-signed.hap`(317,936,133B, 内 asar=a3365fcb) 已备份到 `tools/backups/electron-default-signed.hap.baseline-a3365fcb` + 桌面 `bilibili-HMOS-基线包-a3365fcb-20261208.hap`，三份 md5 均为 `81ce4ab0` | `docs/STATUS.md` | 无 |
+
 ## 维护约定
 
 1. **每轮结束必须追加一行**，哪怕这一天什么也没改成（写 `diag` 或 `docs` 也算）。

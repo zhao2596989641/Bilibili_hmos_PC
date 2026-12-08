@@ -59,7 +59,27 @@ EOF
 `SourceBuffer`×58、`dashjs`×157、`__dashjs_factory_name`×117。
 **⇒ B 站 PC 播放器 = dash.js + MSE + `blob:` URL。**
 
-## 2. `find / -xdev` 在本机**找不到用户数据**
+## 2. 判断前端资源「是否真缺失」——看**真机请求日志**，别只看源码引用
+
+B 站客户端的本地服务（`https://localhost:3031`）会做**资源 hash 重写**：
+源码/index.html 里引用的旧 hash（`App.6cc4ac06.js` 等），**实际请求的是新 hash**
+（`App.6ee95898.js`），而且都在 asar 里。
+
+**⇒ 只看源码引用会得出「缺失 chunk / 定时炸弹」的错误结论（我这次差点误判）。**
+
+**✅ 正确判据**：
+```bash
+# 1. 提取真机日志里实际请求的资源（B 站前端自己会打印）
+grep -o '\[Index\]\[Bilibili\] /assets/[^ ]*' hilog-app.txt | sort -u
+# 2. 与 asar 里的文件清单比对（递归 + asar 权威副本，见本节 1）
+# 实测：125 个请求 → 125/125 全在 asar 里 ⇒ 不是缺失
+```
+
+**结论**：`render/index.html` 里那 10 个「缺失 chunk」（`App.6cc4ac06.js` 等）
+是构建中间产物的旧引用，**真机从未请求，不是隐患**。三个历史版本都这样。详见
+`sessions/2026-12-08-missing-chunks-verdict.md`。
+
+## 3. `find / -xdev` 在本机**找不到用户数据**
 
 `-xdev` = 不跨文件系统。本机实测：
 ```
