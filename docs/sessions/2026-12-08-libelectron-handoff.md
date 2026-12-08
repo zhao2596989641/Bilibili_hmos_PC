@@ -10,6 +10,30 @@
 
 ---
 
+## ⚡ 重大进展（交接后已实测完成，结论有更新）
+
+**主人换了网络（26 秒下完 348MB），我已经把 `v34.8.6` 完整下载、解包、并做了二进制度对比。
+以下是三条必须知道的更新：**
+
+| # | 上一版的判断 | **实测后的真相** |
+|---|---|---|
+| 1 | 「Electron 34 = Chromium **132.0.6834**，同主版本」 | **✅ 更强：新包就是 `Chrome/132.0.6834.161`，和我们逐字符相同，连 `0.0.0-no-git-tag-found` 都一样** |
+| 2 | 「仓库不含壳工程」 | **❌ 错：包里有完整 `ohos_hap` 壳（含 web_engine 全量 ArkTS 源码）** |
+| 3 | 「`NativeContext` 45/44 个方法是否兼容未知」 | **✅ 已 diff：44 → 60 个成员。`runBrowser` 签名完全相同；仅 `runOtherProcessType` 被 `runArkProcess` 取代（**只影响 1 个文件**）；新增 17 个可选回调** |
+
+**关于音频崩溃（最关键的一条，我保持诚实）**：
+- **好消息**：新包的音频输出路径被**重写过** —— `OHOSAudioOutputStream` 完全消失，
+  代之以完整的 `OHOS_AudioStreamBuilder_*` 初始化链，且 **`SetRendererCallback` 加了返回码检查**
+  （我们的崩溃正是 renderer callback 为空）。音频解码器也从 `[WiseplayDRM]` 改名为 `[AudioDecoder]`。
+- **坏消息**：`callback_ is nullptr` 这个错误字符串**仍然存在**（旧包 2 处 → 新包 1 处），
+  且**新增了** `audio_renderer_ is nullptr`。
+- **⇒ 结论：动过，但没证据说修好了。只能真机实测。**
+
+**⇒ 我的建议没变（仍是路线 A），但理由更硬了：内核完全同源、接口只差 1 个必须改的调用点。**
+**详细实测数据见 §三之二 与 §三之三。**
+
+---
+
 ## 零、背景：为什么要做这件事
 
 主人原话（本轮）：
@@ -421,6 +445,271 @@ CPF-Electron README 提到 `openharmony` / `ohos` **两个值都会出现**。�
 ### 7. **[推断] 换运行时后 HAP 体积基本不变**
 
 新包 libs 加起来可能更大或更小，我没实测。**不影响可行性，只影响分发。**
+
+---
+
+## 三之二、🔴🔴 实测结果（下载已完成，结论已确定）
+
+> **主人换了网络后（26 秒下完 348MB），我完整解包并做了实测。以下是硬结果，不再是推测。**
+
+### A. ⭐⭐ 新包的 Chromium 版本与我们**完全相同**
+
+```
+新包 libelectron.so: Chrome/132.0.6834.161  Electron/0.0.0-no-git-tag-found
+旧包 libelectron.so: Chrome/132.0.6834.161  Electron/0.0.0-no-git-tag-found
+```
+
+**逐字符相同。** 包括 `0.0.0-no-git-tag-found` 这个「自编译未打 tag」的版本串也一样。
+
+⇒ **这不是「同主版本」，是「同一个 Chromium 构建基线」。**
+⇒ 结论 4 的推理**从"应该没问题"升级为"基本确定没问题"**：前端兼容性零风险。
+
+### B. 包里有完整 `ohos_hap` 壳工程（推翻我上一轮的判断）
+
+```
+libelectron/
+├── lib.unstripped/
+└── ohos_hap/
+    ├── AppScope/          （app.json5 等）
+    ├── build-profile.json5
+    ├── electron/          （含 libs/arm64-v8a：libelectron.so + libadapter.so + libffmpeg.so）
+    ├── web_engine/        （完整 ArkTS 壳：ability/ adapter/ application/ common/
+    │                        components/ interface/ jsbindings/ process/ utils）
+    └── docs/              （含 ets-adapter.zip、electron-napi-library.zip、
+                             electron-example.zip 等官方文档）
+```
+
+**⇒ 这就是「官方参考壳工程」**，可以直接对比而不是靠猜。
+
+### C. ⭐⭐⭐ `NativeContext` 接口：**44 → 60 个成员，有变化**
+
+| 项 | 旧包（我们） | 新包（v34.8.6） |
+|---|---|---|
+| 成员总数 | **44**（43 方法 + 1 字段） | **60**（59 方法 + 1 字段） |
+| 接口文本长度 | 2,776 B | 3,619 B |
+| 逐字节相同 | ❌ | — |
+
+**删除 1 个：**
+- `runOtherProcessType: (processType: number) => void`
+- **被 `runArkProcess` 取代**：`runArkProcess: (entryParams: string, fdsFrom: number[], fdsTo: number[]) => void`
+
+**新增 17 个：**
+```
+runArkProcess                    OnAvailableAreaChangeCallback    OnFoldStatusInit
+OnFoldStatusChangeCallback       GetSavedContinueData             SetPendingContinueData
+SetPendingContinueFile           GetTrayExitResponse              UpdateDisplayBrightnessCB
+OnAvoidAreaChangeCallback        OnBackToLastPage                 GetLastActiveWidgetId
+OnAbilityStartedCB               OnSharedDataReceived             IsSupportNodeHandleFeature
+ShouldDisableJit                 GetDevCommandLines
+```
+
+**✅ 最关键的：主入口签名完全一致**
+```
+runBrowser: (vec_args: string[]) => void;     ← 新旧完全相同
+BrowserDestroyed: () => boolean;              ← 完全相同
+registerLifecycle: () => void;               ← 完全相同
+```
+
+**⇒ 影响面评估**：
+- **必须改的只有 1 处**：`WebChildProcess.ets` 里的 `nativeContext.runOtherProcessType(ContextType.kRenderProcess)`
+  → 改成 `runArkProcess(...)`（需查新包的 `WebChildProcess.ets` 怎么写的）
+- **新增的 17 个是可选能力**（折叠屏、延续、托盘退出、JIT 开关等），不实现也能跑
+- **其余 43 个方法签名全部未变**
+
+**⇒ 工作量结论：小。改 1 个调用点 + 可能补几个可选回调。不是「重写适配层」。**
+
+### D. ⭐⭐ 音频输出路径**被重写过**（这是最有价值的信息）
+
+**旧包的音频实现**：`OHOSAudioOutputStream`（5 处符号），无初始化检查链。
+
+**新包的音频实现**：
+- `OHOSAudioOutputStream` **完全消失**（0 处）
+- 新增完整的 `[AudioStream]` 初始化错误检查链：
+  ```
+  [AudioStream] parameters_ is not initialized
+  [AudioStream] audio_stream_builder_ is not initialized
+  [AudioStream] failed to OH_AudioStreamBuilder_SetChannelCount, result:
+  [AudioStream] failed to OH_AudioStreamBuilder_SetRendererInfo, result:
+  [AudioStream] failed to OH_AudioStreamBuilder_SetRendererCallback, result:   ← ★ 关键
+  [AudioStream] failed to OH_AudioStreamBuilder_SetFrameSizeInCallback, result:
+  [AudioStream] failed to OH_AudioStreamBuilder_SetSamplingRate, result:
+  [AudioStream] failed to OH_AudioStreamBuilder_SetLatencyMode, result:
+  [AudioStream] failed to OH_AudioStreamBuilder_SetRendererOutputDeviceChangeCallback, result:
+  [AudioStream] OH_AudioRenderer_SetIndependentAudioSessionStrategy API not exist.
+  [AudioStream] failed to OH_AudioRenderer_SetIndependentAudioSessionStrategy, result:
+  AudioRenderer Release failed, result:
+  AudioFrame cannot hold resampled data.
+  AudioRendererOnInterruptEvent
+  ```
+- 音频解码器整体重写：`[WiseplayDRM]` 前缀 → `[AudioDecoder]` 前缀
+
+**★ 重点解读**：`OH_AudioStreamBuilder_SetRendererCallback` 这一项**带错误检查**。
+我们现在的崩溃是 `PumpSamples failed, callback_ is nullptr` —— **就是 renderer callback 为空**。
+新包对这个设置**加了返回码检查**，说明官方正好动过这块。
+
+### E. ⚠️ 但「`callback_ is nullptr`」这个错误字符串**仍然存在**
+
+二进制实测（Python 逐字节搜，绕过 `strings` 阈值）：
+
+| 字符串 | 旧包 | 新包 |
+|---|---|---|
+| `PumpSamples` | 4 | 5 |
+| `callback_ is nullptr` | **2** | **1** |
+| `audio_renderer_ is nullptr` | 0 | **1**（新增） |
+| `ohos audio render error happened` | 1 | 1 |
+
+**⇒ 诚实的结论：**
+- **不能说「音频崩溃已修复」** —— 错误字符串还在
+- **但确实动过**：错误分支从 2 个减到 1 个，且新增了 `audio_renderer_ is nullptr` 这个更精确的判据，
+  加上 `SetRendererCallback` 的返回码检查
+- **只能真机实测才能定论**
+
+**这正是我上一轮标记为"最不确定"的那一条，现在有了更细的证据，但依然没有确凿答案。**
+
+### F. 运行时资源文件：同源但非同一次构建
+
+| 文件 | 结果 |
+|---|---|
+| `icudtl.dat` (10.5MB) | ✅ **逐字节相同** |
+| `chrome_100_percent.pak` | ✅ **逐字节相同** |
+| `chrome_200_percent.pak` | ✅ **逐字节相同** |
+| `locales/` (en-US.pak, zh-CN.pak) | ✅ 文件集相同 |
+| `v8_context_snapshot.bin` | ❌ 不同（214,153 B 相同大小） |
+| `resources.pak` | ❌ 不同（5,777,574 vs 5,776,278） |
+| `snapshot_blob.bin` | ❌ 不同（79,088 vs 79,112） |
+
+**⇒ 判断：同一 Chromium 版本的两次不同构建**（ICU 数据相同说明版本一致；快照不同说明编译产物不同）。
+**⇒ 必须整套换 resfile**，不能混用（我的 Q2 判断得到支持）。
+
+### G. 构建配置兼容
+
+| 项 | 新包 | 我们 |
+|---|---|---|
+| `compatibleSdkVersion` | `6.0.0(20)` | `6.0.0(20)` ✅ **相同** |
+| `runtimeOS` | HarmonyOS | HarmonyOS ✅ |
+| `compileSdkVersion` | 未写 | `26.0.1`（我们额外加的） |
+| 模块 | `electron` + `web_engine` | `electron` + `web_engine` ✅ **同名同结构** |
+
+⇒ **模块结构完全对得上，可以直接对位替换。**
+
+### H. 库文件大小对比
+
+| 库 | 新包 | 我们 | 差异 |
+|---|---|---|---|
+| `libelectron.so` | 166,750,776 | 163,343,192 | +3.4 MB |
+| `libadapter.so` | **7,669,536** | **1,586,024** | **+6.1 MB（近 5 倍）** |
+| `libffmpeg.so` | 2,181,544 | 2,181,528 | +16 B |
+
+**`libadapter.so` 大了近 5 倍** —— 这对应新增的 17 个接口和重写的音频/解码实现。
+
+---
+
+### I. ⚠️⚠️ 壳工程差异精确盘点（**这是真正的执行难点**）
+
+有人可能以为「换个 libs + resfile 就完事」。**实测不是。** 两个壳工程差异如下：
+
+| 类别 | 数量 | 说明 |
+|---|---|---|
+| 新包独有文件 | **13** | 上游新增能力，我们直接采用即可 |
+| **仅我们有的文件** | **5** | ⚠️ **我们的独有功能，必须保留** |
+| 两边共有且内容相同 | **53** | 无需处理 |
+| **两边共有但内容不同** | **68** | ⚠️ **需要逐个判断** |
+
+**(a) 上游新增的 13 个文件（可以直接拿）**
+```
+ability/ContinueAbility.ets              adapter/AutoUpdaterAdapter.ets
+adapter/EtsBridgeAdapter.ets             adapter/ShareAdapter.ets
+common/CommandLineAdapter.ets            common/NodeHandleManager.ets
+common/PopupWindowManager.ets            components/WebNodeHandleSubWindow.ets
+components/WebNodeHandleWindow.ets       jsbindings/AutoUpdaterAdapterBind.ets
+jsbindings/EtsBridgeAdapterBind.ets      jsbindings/ShareAdapterBind.ets
+utils/CmdArgsHelper.ets
+```
+
+**(b) ⚠️ 我们独有、新包没有的 5 个文件（绝对不能丢）**
+```
+adapter/ContinuationShareAdapter.ets     ← 应用接续（跨端恢复当前视频）
+adapter/MediaSessionAdapter.ets          ← 媒体会话（系统媒体控制）
+adapter/QuickBarProgress.ets             ← 快捷栏进度
+adapter/QuickBarTasks.ets                ← Dock 右键菜单（Jump List）
+utils/ShareMetaService.ets               ← 分享元数据
+```
+
+**(c) ⚠️ 68 个内容不同的文件里，**36 个既有上游新能力、又有我们的补丁**
+
+实测交叉比对（我们的 `fix(`/`feat(` 标记文件 ∩ 新包也存在的文件）：
+
+```
+ability/WebAbility.ets                   ability/WebBaseAbility.ets
+ability/WebBaseExtensionAbility.ets      adapter/AppLifecycleAdapter.ets
+adapter/AppWindowAdapter.ets             adapter/BluetoothAdapter.ets
+adapter/BluetoothLowEnergyAdapter.ets    adapter/DeviceAdapter.ets
+adapter/DeviceInfoAdapter.ets            adapter/DialogAdapter.ets
+adapter/DisplayAdapter.ets               adapter/ElectronAppAdapter.ets
+adapter/ExternalProtocolAdapter.ets      adapter/FileManagerAdapter.ets
+adapter/FilePickerAdapter.ets            adapter/I18nAdapter.ets
+adapter/IMFAdapter.ets                   adapter/MediaAdapter.ets
+adapter/NativeThemeAdapter.ets           adapter/NotificationAdapter.ets
+adapter/PasteBoardApadter.ets            adapter/PermissionManagerAdapter.ets
+adapter/PrintAdapter.ets                 adapter/ShapeDetectionAdapter.ets
+adapter/SpeechAdapter.ets                adapter/StatusBarManager.ets
+adapter/SubWindowAdapter.ets             adapter/SystemFloatingWindowAdapter.ets
+adapter/WebAppAdapter.ets                common/AbilityManager.ets
+common/AdapterModule.ets                 common/DragParamManager.ets
+components/MessageBox.ets                components/WebWindow.ets
+components/WebWindowNode.ets             utils/KVStore.ets
+```
+
+**这 36 个不能简单覆盖** —— 覆盖会丢我们的补丁，不覆盖会丢上游新能力。需要三方合并。
+
+**抽样看差异性质**（`AppWindowAdapter.ets`，我们的改动最大，差 1268 行）：
+- 上游新增：`NodeHandleManager` 相关、`NodeContent` 导入
+- 我们删掉：部分 interface 导入
+- 我们的补丁：`fix(fs-exit v3)` 三级救场、`fix(close-owner v3)`、`fix(mini-stale v1)`
+
+⇒ **典型的「双方都改过」场景，必须手工合并。**
+
+### J. 工作量重新估算（比上一版诚实）
+
+| 方案 | 工作量 | 风险 |
+|---|---|---|
+| **最小可行：只换 3 个 so + resfile，壳不动** | **小（半天）** | 可能启动失败（接口不匹配：`runOtherProcessType` 没了） |
+| **推荐：换 so + resfile + 改 `WebChildProcess.ets`（1 个文件）** | **小（半天）** | 中（新增 17 个可选接口未实现，可能影响某些功能但不影响启动） |
+| **完整：三方合并 36 个文件** | **大（数天）** | 低（但工作量大） |
+
+**我的建议：先做第 2 档。**
+- 只把 `WebChildProcess.ets` 换成新包的版本（它的 `runArkProcess` 调用是自洽的）
+- 其余 35 个文件的补丁**先不动**
+- 如果启动后发现有功能异常（比如某个 Adapter 报错），再针对性合并那一个
+
+**理由**：`NativeContext` 新增的 17 个成员**都是可选回调**，不实现最多是「某些新功能不可用」，
+不会导致启动失败。而 `runOtherProcessType → runArkProcess` 是**删除性变更**，必须改。
+
+---
+
+### K. 替换策略（最终的、可执行的）
+
+新包结构 vs 我们：
+
+| 新包路径 | 我们路径 | 动作 |
+|---|---|---|
+| `electron/libs/arm64-v8a/libelectron.so` | 同 | **替换** |
+| `electron/libs/arm64-v8a/libadapter.so` | 同 | **替换** |
+| `electron/libs/arm64-v8a/libffmpeg.so` | 同 | **替换** |
+| `electron/libs/arm64-v8a/libc++_shared.so` | 同 | ⚠️ 新包**没有**这个文件 → **保留我们的** |
+| `web_engine/src/main/resources/resfile/icudtl.dat` | 同 | **替换** |
+| `.../chrome_100_percent.pak` / `chrome_200_percent.pak` | 同 | **替换**（内容相同，换了也无害） |
+| `.../resources.pak` / `snapshot_blob.bin` / `v8_context_snapshot.bin` | 同 | **替换**（必须配套） |
+| `.../locales/*` | 同 | **替换** |
+| `.../electron`（ELF musl 可执行） | 同 | **替换** |
+| **`.../resources/`** | 同 | ⚠️ **❌ 绝不替换** —— 新包这里是 demo（`main.js` 469B + `electron_white.png`），我们这里是**整个 B 站应用**（`app.asar` 79MB + `app/` + `extensions/`） |
+| `web_engine/src/main/ets/process/WebChildProcess.ets` | 同 | **替换为新包版本**（`runArkProcess`） |
+| 其余 67 个 ets/ts | 同 | **先不动**，出问题再逐个合并 |
+| 我们的 5 个独有文件 | — | **保留** |
+| `AppScope/app.json5` | 同 | ⚠️ **绝不替换** —— 我们的 bundleName / versionName / appClone 配置都在这里 |
+| `build-profile.json5` | 同 | **不动**（我们的 compileSdkVersion 26.0.1 是新加的） |
+
+**⇒ 一句话：只换「运行时二进制 + 资源」，绝不碰「业务资源 + 应用配置 + 我们的独有功能」。**
 
 ---
 
