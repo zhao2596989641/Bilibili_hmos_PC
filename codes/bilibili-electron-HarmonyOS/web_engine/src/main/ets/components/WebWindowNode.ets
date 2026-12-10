@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import { CmdArgsHelper } from '../utils/CmdArgsHelper';
 import { NativeContext, WindowBound } from '../interface/CommonInterface';
 import lazy { DragDropAdapter } from '../adapter/DragDropAdapter';
 import LogUtil from '../utils/LogUtil';
@@ -133,13 +134,14 @@ class WindowNodeController extends NodeController {
     }
   }
 
+  // fix(so-migrate v2, 2026-12-10): argv[0] 必须是程序名，见 WebWindow.buildArgs 说明。
   private buildArgs(): string[] {
     let default_uri = '';
     if (this.config.uri.length !== 0) {
       default_uri = this.config.uri;
     }
-    let resDir = '--bundle-installation-dir=' + getContext().resourceDir;
-    let vec_args = [resDir, default_uri];
+    let vec_args = CmdArgsHelper.buildArgs(default_uri);
+    CmdArgsHelper.preProcessArgs(vec_args);
     return vec_args;
   }
 }

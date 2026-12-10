@@ -105,6 +105,8 @@ export interface NativeContext {
   SetSystemWindowLimits: (windowLimits: WindowLimits) => void;
   OnWindowDisplayIdChange: (xcomponent_id: string, display_id: number) => void;
   OnDeviceModeChange: (id: string, event: ChangeEventType, status: window.WindowStatusType) => void;
+  GetDevCommandLines: () => string[];
+  ShouldDisableJit: () => boolean;
 }
 
 export interface IParams {

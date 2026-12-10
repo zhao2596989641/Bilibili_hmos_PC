@@ -13,6 +13,7 @@ import { MultiInputAdapter } from '../adapter/MultiInputAdapter';
 import { DragParamManager } from '../common/DragParamManager';
 import { window } from '@kit.ArkUI';
 
+import { CmdArgsHelper } from '../utils/CmdArgsHelper';
 import { CommandType } from '../common/Constants';
 import { IMessageBoxParams } from '../adapter/DialogAdapter';
 import { MessageBox } from '../components/MessageBox';
@@ -121,12 +122,14 @@ class WindowNodeController extends NodeController {
     }
   }
 
+  // fix(so-migrate v2, 2026-12-10): 换 CPF v34.8.6 后，libadapter 的 RunBrowser 会把
+  // vec_args 交给 CommandLine::Split -> BuildArgcArgv，**argv[0] 必须是程序名**，
+  // 否则 --bundle-installation-dir 被当成程序名，后续所有 switch 解析错位 =>
+  // PathService::Get(DIR_ASSETS) 失败 => icu_util.cc(228) Invalid file descriptor => SIGTRAP。
+  // 因此改用新包的 CmdArgsHelper.buildArgs："electron" + 默认开关 + resDir + uri。
   private buildArgs(): string[] {
-    let resDir = '--bundle-installation-dir=' + getContext().resourceDir;
-    let vec_args = [resDir];
-    this.config.electronRelaunchArgs.forEach((arg: string) => {
-      vec_args.push(arg);
-    });
+    let vec_args = CmdArgsHelper.buildArgs(this.config.uri || '', this.config.electronRelaunchArgs);
+    CmdArgsHelper.preProcessArgs(vec_args);
     return vec_args;
   }
 }
