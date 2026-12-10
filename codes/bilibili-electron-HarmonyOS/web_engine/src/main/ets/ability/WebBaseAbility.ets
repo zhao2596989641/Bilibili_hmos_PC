@@ -87,7 +87,22 @@ export class WebBaseAbility extends UIAbility implements WebProxy {
     }
   }
 
+  // fix(so-migrate v4, 2026-12-10): 新运行时（CPF v34.8.6）在支持同层渲染的设备上，
+  // libadapter 会走 NodeHandleXComponentImpl 路径，要求 ArkTS 侧加载 pages/NodeHandleWindow
+  // 并在 aboutToAppear 里 addNodeContent + OnAbilityStartedCB 注册 NodeContent。
+  // 原实现永远返回 pages/Index（普通 XComponent），导致：
+  //   libadapter 按 NodeHandle 回调 -> NodeContent 为空 ->
+  //   std::__libcpp_verbose_abort -> SIGABRT
+  //   （崩溃转储：NodeHandleXComponentImpl::OnSurfaceCreated+172 -> XComponentManager::OnWidgetAvailable）
+  // 对齐新包：按 IsSupportNodeHandleFeature() 动态选择。
   protected getContentPath(): string {
+    try {
+      if (this.nativeContext.IsSupportNodeHandleFeature()) {
+        return 'pages/NodeHandleWindow';
+      }
+    } catch (e) {
+      LogUtil.warn(TAG, 'IsSupportNodeHandleFeature failed: ' + JSON.stringify(e));
+    }
     return 'pages/Index';
   }
 
