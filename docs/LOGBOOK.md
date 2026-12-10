@@ -177,6 +177,9 @@
 | 12-08 19:0x | bug 修复 | fix | 生成自洽 asar `tools/backups/app.asar.selfconsistent` (md5 `7f783cf8`)：以 v1.21 上游为基底套 7 补丁，入口 0 缺失 + 67/67 锚点全过。踩坑：ASAR offset 必须累加重算 | 同上 | 待提升主线 |
 | 12-08 19:0x | bug 修复 | build | 自洽 asar 提升主线并出包：app.asar=7f783cf8 / HAP 317,268,364B / 内 asar 一致 / 67-67 + 入口 0 缺失；踩坑：第一版重建脚本 offset 未重算致内容错位，已修 | `docs/STATUS.md` §一 | `7f783cf8` |
 | 12-08 19:1x | bug 修复 | backup | 自洽包放桌面 `bilibili-HMOS-自洽包-7f783cf8-可用-20261208.hap`(md5 07c4906)，并写 `请先看我-回退包说明.txt` 标注 a3365fcb 是白屏坏版不可回退 | 桌面 | 无 |
+| 12-10 11:5x | bug 修复 | diag | 🔴 视频页回归定位：`player.85126c77.js` 是 v1.20 改造的旧外壳，与 v1.21 的 `core.js`(10,098,199) 版本错配 → 视频起不来。另更正我两个错判：data_start 应为 8+header_buf_len（非16+json_len）、不要求4对齐、integrity 不符是正常 | `docs/sessions/2026-12-10-videopage-fix-handoff.md` | 无 |
+| 12-10 11:5x | bug 修复 | fix | 修复包 `4907b5dd`：player 外壳/CSS 改回 v1.21 原版+仅补注释标记；67-67 锚点全过；**index.html 23/0 + player.html 29/0 双入口零缺失** | 同上 | `4907b5dd` |
+| 12-10 11:5x | bug 修复 | build | HAP 317,270,307B / 11:57 / 内 asar 一致；桌面换新包 `bilibili-HMOS-v1.21修复包-4907b5dd-待验证-20261210.hap`，删除坏包 7f783cf8 | 桌面 | `4907b5dd` |
 ## 维护约定
 
 1. **每轮结束必须追加一行**，哪怕这一天什么也没改成（写 `diag` 或 `docs` 也算）。

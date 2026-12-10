@@ -99,6 +99,51 @@ assert not miss, f'入口不自洽，装机必白屏！缺 {miss}'
 **重建 ASAR 时的铁律**：`offset` 必须按排序后的 keys **累加重算**，不能沿用旧节点值，
 否则内容错位（读取大小对不上）。见 `tools/rebuild_selfconsistent_asar.py`。
 
+
+## 5. ASAR 读写：只用 `tools/patch_asar.py`，**禁止手算 data_start**
+
+2026-12-10 踩过的连环坑，一次记清：
+
+| 我当时的错误做法 | 真相 |
+|---|---|
+| `data_start = 16 + json_len` | ❌ 正确是 `data_start = 8 + header_buf_len`（`raw[4:8]`） |
+| 「data_start 必须 4 字节对齐」 | ❌ **上游 v1.20/v1.21 原版都不对齐**（2043603 / 2046011），照样能用 |
+| 「integrity.hash 与内容不符 ⇒ 包坏了」 | ❌ **运行时不校验 integrity**，只看 size+offset |
+
+**✅ 唯一正确姿势**：
+```python
+import sys; sys.path.insert(0,'tools')
+import patch_asar as pa
+raw, hdr, ds = pa.parse_asar(path)          # ← 权威解析，别自己算
+n = pa.node_get(hdr, 'render/index.html')
+data = raw[ds+int(n['offset']): ds+int(n['offset'])+int(n['size'])]
+```
+
+**重建 ASAR 时**：offset 必须按排序后的 keys **累加重算**。
+头部 4 个 u32 = `4 / len(hp)+8 / len(hp)+4 / len(payload)`，其中 `hp = payload + pad`。
+
+## 6. 迁移/重建后必须检查**两个**入口的自洽性
+
+**只验 `index.html` 不够，`player.html` 也要验。**
+2026-12-10：只验了 index 就宣布「自洽通过」，结果视频页坏——因为 player 侧有独立的 chunk 引用集。
+
+```python
+for html in ['render/index.html', 'render/player.html']:
+    refs = re.findall(r'(?:src|href)="\./assets/([\w.\-]+\.(?:js|css))"', asar_text(html))
+    miss = [r for r in refs if not exists('render/assets/' + r)]
+    assert not miss, f'{html} 引用不全：{miss}'
+```
+实测基线：index 23 项 / player 29 项，均应为 0 缺失。
+
+## 7. 换 player 外壳时，必须与 `lib/core.js` 的版本配套
+
+2026-12-10 视频页坏的真因：**player 外壳用了 v1.20 改造来的旧版，`core.js` 却是 v1.21 的**。
+- v1.20：外壳 `player.91b34bf1.js` + core.js 10,097,755
+- v1.21：外壳 `player.85126c77.js` + core.js 10,098,199
+
+**⇒ 换内核就必须换配套外壳；我们的补丁只保留注释标记即可**
+（上游 v1.21 已自己实现 winbtn 排序 / 移除 renderLimit）。
+
 ## 3. `find / -xdev` 在本机**找不到用户数据**
 
 `-xdev` = 不跨文件系统。本机实测：
