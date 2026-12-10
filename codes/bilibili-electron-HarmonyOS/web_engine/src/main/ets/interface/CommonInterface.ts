@@ -63,7 +63,7 @@ export interface WindowLimits {
 export interface NativeContext {
   runBrowser: (vec_args: string[]) => void;
   BrowserDestroyed: () => boolean;
-  runOtherProcessType: (processType: number) => void;
+  runArkProcess: (entryParams: string, fdsFrom: number[], fdsTo: number[]) => void;
   registerLifecycle: () => void;
   openFile: (filePath: string) => void;
   readImageFromReceiver: (receiver: image.ImageReceiver) => image.Image;

@@ -3,8 +3,8 @@
 > **本文件是"现在到底是什么状态"的唯一权威。** 其他任何文件（包括 `share/README.md`、
 > `docs/reference/`、根目录 README）与本文冲突时，**以本文为准**。
 > 修改规则：动过 asar 或构建过 HAP 的人，**动手前 + 收工后各改一次**。
-> 最后更新：**2026-12-10 12:5x**（上游线接手 · **修复 theme-fix CSS 回归 + 加固 verify 断言**，asar `4e28bbc6` / 67/67）
-> 上一版：**2026-12-10 11:5x**（bug 线 · 视频页修复，asar `4907b5dd` —— 该版丢了 theme-fix CSS，已被本版取代）
+> 最后更新：**2026-12-10 16:3x**（上游线 · 🔴🔴 **libelectron.so 已换 CPF v34.8.6** + **白屏真因定位并修复**，asar `5b54c758` / 67-67）
+> 上一版：**2026-12-10 12:5x**（修复 theme-fix CSS 回归，asar `4e28bbc6`）
 
 ---
 
@@ -12,15 +12,18 @@
 
 | 项 | 值 | 测量方式 / 时间 |
 |---|---|---|
-| **asar md5** | **`4e28bbc6`** | `md5sum` · 2026-12-10 12:4x（**theme-fix CSS 回归已修**：141,277B 规则恢复 + 断言加固） |
-| asar 大小 | **78,562,570 B** / 7,848 文件 | 同上 |
-| **补丁自检** | ✅ **67/67**（断言已加固，不再是「只看标记」的假绿） | `verify_patches.py --expect-md5 4e28bbc6` · 2026-12-10 12:4x |
+| **asar md5** | **`5b54c758`** | `md5sum` · 2026-12-10 16:3x（**白屏根因已修**：删掉坏补丁 `player-emit-diag`，恢复上游原样） |
+| asar 大小 | **78,561,940 B** / 7,848 文件 | 同上 |
+| **补丁自检** | ✅ **67/67**（断言已加固：theme-fix 查规则、sM 查跨作用域） | `verify_patches.py --expect-md5 5b54c758` · 2026-12-10 16:3x |
 | preload | **59,220 + 125,085 = 184,305 B** | 构建链四条断言全绿 |
-| **HAP** | `electron-default-signed.hap` / **317,268,845 B** / 2026-12-10 12:48 / 0 .bak | `ls` + `unzip -l \| grep -c bak`（=0） |
-| HAP 内 asar | **= `4e28bbc6`（一致）** ✅ | `verify_hap.py --expect-md5 4e28bbc6` · 2026-12-10 12:4x |
+| **🔴 运行时 so** | **`libelectron.so` = 166,750,776B（CPF v34.8.6 / Chromium 132.0.6834.161）** | 2026-12-10 16:27 **已换**（旧 163,343,192B） |
+| 其余 so | `libadapter.so` 7,669,536 / `libffmpeg.so` 2,181,544 / `libc++_shared.so` 7,519,624（保留旧的） | 同上 |
+| **HAP** | `electron-default-signed.hap` / **326,838,563 B** / 2026-12-10 16:32 / 0 .bak | `ls` + `unzip -l \| grep -c bak`（=0） |
+| HAP 内 asar | **= `5b54c758`（一致）** ✅ | `verify_hap.py --expect-md5 5b54c758` · 2026-12-10 16:3x |
 | 版本号 | **`versionName=1.21.0.2101`** / `versionCode=102102101` | `AppScope/app.json5`（**2026-12-07 主人令改**） |
-| 上游基线 | **v1.20.0-3**（前端 1.20.0.5175） | ⚠️ 上游已发 **v1.21.0-1**，见 [UPSTREAM.md](UPSTREAM.md) |
-| 回滚点 | `tools/backups/app.asar.bak-halfmigrated-a3365fcb`（半迁移坏版，仅留档）、`bak-278f14ef`、`bak-0ef26f05`（v1.20 可用） | 目录实存 |
+| 上游基线 | **v1.21.0-2**（前端 1.21.0.2xxxx） | 见 [UPSTREAM.md](UPSTREAM.md) |
+| 回滚点（运行时） | **`tools/backups/so-old-20261210/`**（184MB：4 个 so + 全套 resfile + locales） | 目录实存 |
+| 回滚点（asar） | `tools/backups/app.asar.bak-4e28bbc6`、`bak-4907b5dd`、`bak-278f14ef`、`bak-0ef26f05` | 目录实存 |
 
 ### 基线链条（近 5 版）
 
@@ -210,6 +213,63 @@ d2857d34 (11-28 23:04, 55/55)  fix(fs-exit v1)
 | 新包 13 个壳文件 | **均不存在** | 未合入 |
 
 **⇒ 只下载了 v34.8.6 到 `cpf_probe/`（348,924,781B），没做任何替换。当前仍跑 2026-03 停更的旧 so。**
+
+### 二之九、✅✅✅ B 线执行完成：libelectron.so 已换 CPF v34.8.6（2026-12-10 16:3x）
+
+> 主人明确要求「不要一直修备份包，直接迁移新 so」——本轮执行完毕。
+
+**换的（严格只动运行时）：**
+
+| 文件 | 旧 | 新 |
+|---|---|---|
+| `libelectron.so` | 163,343,192 | **166,750,776** |
+| `libadapter.so` | 1,586,024 | **7,669,536** |
+| `libffmpeg.so` | 2,181,528 | **2,181,544** |
+| `icudtl.dat`/`resources.pak`/`snapshot_blob.bin`/`v8_context_snapshot.bin`/`chrome_*.pak`/`electron`/`locales/*` | 全 2026-10-12 | **新包整套** |
+| `libc++_shared.so` | — | **保留我们的**（新包 release 不带） |
+
+**没碰的**：`app.asar`（B站本体）、`AppScope/app.json5`、`build-profile.json5`、我们 5 个独有适配器。
+
+**接口变更（唯一破坏点，已改）**：`NativeContext` 44→60 成员，删除 `runOtherProcessType`、
+新增 `runArkProcess(entryParams, fdsFrom, fdsTo)`；其余 **43 个方法签名完全相同**。
+改了 `CommonInterface.ts` + `WebChildProcess.ets`（按新包实现重写），编译通过。
+
+**备份**：`tools/backups/so-old-20261210/`（184MB，4 so + 全套 resfile + locales）⇒ 一行命令可回滚。
+
+### 二之十、🔴🔴🔴 视频页白屏真因找到了：**是我们自己补丁的作用域 bug**
+
+> **不是 so，不是 player 外壳版本错配，不是 CSS。**
+
+**真机日志（主人 16:2x 导出）：**
+```
+16:24:27.110  (WindowFactory) › Player window created!
+16:24:27.251  E  uncaughtException ReferenceError: sM is not defined
+                 at N.createOrFocusPlayerWindow (main/app.js:10:142039)
+```
+
+**根因**：诊断补丁 `fix(player-emit-diag)` 把上游的
+`this["configService"]["playerWindowReady$"]` 误写成 `this[sM(620, "jx(6")]`——
+`sM` 是**别的函数局部**声明的解混淆别名，这里不存在。`createOrFocusPlayerWindow`
+一抛异常 ⇒ 播放窗永远建不出来 ⇒ 白屏。
+
+**影响版本（关键）**：
+
+| asar | sM 跨作用域 |
+|---|---|
+| v1.20 / v1.21 上游 | ❌ 无（干净） |
+| `a3365fcb` | ✅ 有 ← 坏补丁从这进来 |
+| `selfconsistent`(`7f783cf8`) | ✅ 有 |
+| `4907b5dd` | ✅ 有 |
+| `4e28bbc6` | ✅ 有 |
+| **`5b54c758`（本版）** | ❌ **已删，逐字节恢复上游** |
+
+**⇒ 之前所有"视频页坏"的版本都栽在同一处，与 player/core.js 版本毫无关系。**
+
+**断言加固**：`verify_patches.py` 新增 `no_undefined_sM`——每处 `sM(` 与最近
+`const sM = f` 之间不得跨函数边界。双向验证：修好版 `sM(6处/跨域0` ✅ 通过；
+旧坏包 `sM(8处/跨域2` ❌ 被抓住。
+
+详见 `sessions/2026-12-10-so-migration.md`。
 
 
 ## 三、待实机验收（按优先级，附判据）

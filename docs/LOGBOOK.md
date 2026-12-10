@@ -185,6 +185,11 @@
 | 12-10 12:4x | 上游跟进 | tool | **加固 `verify_patches` 断言**：theme-fix/theme-fix2 由「只看注释标记」改为「标记+CSS 规则」双判（已验证坏包能抓出、好包通过）；67/67 真绿 | `tools/verify_patches.py` | 无 |
 | 12-10 12:4x | 上游跟进 | build | 出包踩坑：`patch_asar.py` 的 `.bak` 留在 resfile 会被打进 HAP（**395MB**），移到 `tools/backups/` 后回到 **317,268,845B**；`verify_hap` 查不出，须 `unzip -l \| grep -c bak`=0。已写进 PLAYBOOK §3.4 | `docs/PLAYBOOK.md` §3.4 | `4e28bbc6` |
 | 12-10 12:4x | 上游跟进 | docs | PLAYBOOK 新增 §3.5（断言要断言行为，不能断言"我说我做了"）、§3.6（入口自洽检查要递归三层 + vite 预加载提示数组不能当依赖，否则误报 70 个） | `docs/PLAYBOOK.md` §3.5/§3.6 | 无 |
+| 12-10 16:3x | 上游跟进 | migrate | 🔴🔴 **换 so 完成**（主人令：别再修备份包，直接迁移）：`libelectron.so` 163,343,192→**166,750,776**（CPF v34.8.6 / Chromium 132.0.6834.161 同内核）、`libadapter.so`→7,669,536、`libffmpeg.so`→2,181,544、resfile 整套换；`app.asar`/AppScope/5 个独有适配器**未碰**。备份 `tools/backups/so-old-20261210/`(184MB) 可一行回滚 | `docs/sessions/2026-12-10-so-migration.md` | 无 |
+| 12-10 16:3x | 上游跟进 | fix | `NativeContext` 44→60：删 `runOtherProcessType`、加 `runArkProcess(entryParams,fdsFrom,fdsTo)`，其余 43 个签名不变。改 `CommonInterface.ts` + 按新包重写 `WebChildProcess.ets`，编译通过 | 同上 | 无 |
+| 12-10 16:3x | 上游跟进 | fix | 🔴🔴🔴 **视频页白屏真因**（真机日志铁证）：`uncaughtException ReferenceError: sM is not defined at createOrFocusPlayerWindow` —— 我们的 `fix(player-emit-diag)` 把 `["configService"]["playerWindowReady$"]` 误写成 `[sM(620,"jx(6")]`，`sM` 是别处函数局部别名。播放窗创建抛异常⇒白屏。**该 bug 从 a3365fcb 一路带到 4e28bbc6，四版全中招**，与 player/core.js 版本毫无关系。整段删除恢复上游原样 | 同上 | `5b54c758` |
+| 12-10 16:3x | 上游跟进 | tool | 新增断言 `no_undefined_sM`：每处 `sM(` 与最近 `const sM = f` 之间不得跨函数边界。双向验证：修好版 6处/跨域0 ✅；旧坏包 8处/跨域2 ❌ 被抓住 | `tools/verify_patches.py` | 无 |
+| 12-10 16:3x | 上游跟进 | build | 出包 **326,838,563B** / 16:32 / 内 so 全是新版 / 内 asar `5b54c758` 一致 / 0 .bak / 67-67。桌面只留「基线回退包 + 本版测试包」，之前放的修复包已清 | `docs/STATUS.md` §一 | `5b54c758` |
 ## 维护约定
 
 1. **每轮结束必须追加一行**，哪怕这一天什么也没改成（写 `diag` 或 `docs` 也算）。

@@ -142,9 +142,40 @@ def build_spec(asar):
         ok = ('IS_OHOS:!0' in t) and ('platform:"ohos"' in t)
         return ok, ('已注入' if ok else '缺 IS_OHOS:!0 或 platform:"ohos"')
 
+    def no_undefined_sM():
+        """禁止在定义作用域之外引用解混淆别名 `sM`。
+
+        2026-12-10 真机日志：
+            uncaughtException ReferenceError: sM is not defined
+              at N.createOrFocusPlayerWindow (main/app.js:10:142039)
+        `sM` 是上游 webpack 解混淆在**某个函数局部**声明的别名（`const sM = f`）。
+        我们曾把 `["configService"]["playerWindowReady$"]` 误替换成
+        `[sM(620, "jx(6")]`，而那时已经跨出了声明它的函数 ⇒ 播放窗创建抛异常 ⇒ 视频页白屏。
+
+        判据：每一处 `sM(`，其与最近一处 `const sM = f` 之间**不得跨函数边界**。
+        函数边界用 `}async [` / `}[` / `}["` 这类成员方法分隔符判定。
+        （实测：坏包 2 处跨界，修好后 0 处。）
+        """
+        if f_app is None:
+            return False, '资产未定位'
+        t = asar.text(f_app)
+        total = 0
+        bad = 0
+        for m in re.finditer(r'\bsM\(', t):
+            total += 1
+            i = m.start()
+            prev = t.rfind('const sM = f', 0, i)
+            if prev < 0:
+                bad += 1
+                continue
+            between = t[prev:i]
+            # 跨函数边界标志：出现新的成员方法体起始
+            if re.search(r'\}\s*(?:async\s+)?\[', between) or '}async [' in between:
+                bad += 1
+        return bad == 0, f'sM( 共{total}处，跨作用域={bad}（须为0）'
+
     def theme_fix():
         """feat(theme-fix)：浅色皮肤全屏/影院模式 letterbox 压黑。
-
         2026-10-17 主人两次反馈「浅色主题全屏后上下留白露白」。
         2026-12-10 发现：只断言注释标记会被「贴一行注释」骗过，
         实际 5 条 `html.bili_light ... bili_fullscreen ... {background-color:#000!important}`
@@ -285,7 +316,14 @@ def build_spec(asar):
         ('main/app.js', 'dlnotify 分身端口+keepalive', f_app, dlnotify_port, '端口读 bridge_port.txt；共享 Agent 复用 TCP'),
         ('main/app.js', 'mini-stale 冷启动小窗', f_app, cnt(f_app, 'fix(mini-stale v1'),
          '预创建播放窗不沿用遗留 mini 模式（白色小窗根因之一）'),
-        ('main/app.js', 'player-emit 诊断', f_app, cnt(f_app, 'fix(player-emit-diag)'), '白屏现场：参数事件是否发出 + 当时 URL'),
+        # 2026-12-10 退役：fix(player-emit-diag) 是我们插进 createOrFocusPlayerWindow 的诊断代码，
+        # 但它内部引用了一个**该作用域不存在的解混淆别名 sM**，导致
+        #   uncaughtException ReferenceError: sM is not defined
+        #   at createOrFocusPlayerWindow  ⇒ 播放窗创建直接抛异常 ⇒ 视频页白屏。
+        # 该 bug 从 a3365fcb 一路带到 4e28bbc6，三版都中招。
+        # 已整段删除并恢复上游原样；断言改为「不得再出现裸 sM( 且未定义」的语义判据。
+        ('main/app.js', 'player-emit 诊断已退役', f_app, no_undefined_sM,
+         '防止 createOrFocusPlayerWindow 里再出现作用域外的 sM'),
         ('main/app.js', '托盘静音音频层', f_app, cnt(f_app, 'fix(tray-mute v2'), '再叠 webContents.setAudioMuted + 命中日志'),
         ('preload', '小窗控件跟随三键', f_pre, cnt(f_pre, 'feat(mini-ctrl v2'), '观察 .app_player 的 active/deactive class，与控件同步'),
         ('preload', '三键占位按官方尺寸对齐', f_pre, cnt(f_pre, 'fix(head-mini-gap v4'), '占位=140vp(3*32+2*12+20)，不再改搜索框'),
