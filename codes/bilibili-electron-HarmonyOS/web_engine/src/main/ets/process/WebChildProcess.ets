@@ -2,12 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// fix(so-migrate v1, 2026-12-10): 换 CPF-Electron v34.8.6 运行时（Chromium 132.0.6834.161，
-// 与旧包同内核）后，NativeContext 删除了 runOtherProcessType，改为 runArkProcess
-// (entryParams, fdsFrom, fdsTo)。这是本次迁移**唯一的接口破坏性变更**，
-// 其余 43 个方法签名全部未变（已逐项 diff 验证）。
-// 本文件实现直接对齐新包 ohos_hap/web_engine/.../process/WebChildProcess.ets。
-
 import { ChildProcess, ChildProcessArgs } from '@kit.AbilityKit';
 import { ContextType } from '../common/Constants';
 import { NativeContext } from '../interface/CommonInterface';
