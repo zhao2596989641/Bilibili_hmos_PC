@@ -3,7 +3,7 @@
 > **本文件是"现在到底是什么状态"的唯一权威。** 其他任何文件（包括 `share/README.md`、
 > `docs/reference/`、根目录 README）与本文冲突时，**以本文为准**。
 > 修改规则：动过 asar 或构建过 HAP 的人，**动手前 + 收工后各改一次**。
-> 最后更新：**2026-12-10 19:5x**（上游线 · 🔴 **换 so 已修 6 处契约，待真机验第 7 个**，见 §二之十一）
+> 最后更新：**2026-12-10 19:5x**（bug 线 · 🔴 **第 7 个卡点「打开黑屏」已定位并修复**，见 §二之十二）
 > 上一版：**2026-12-10 16:3x**（libelectron.so 已换 CPF v34.8.6，asar `5b54c758` / 67-67）
 
 ---
@@ -287,8 +287,8 @@ d2857d34 (11-28 23:04, 55/55)  fix(fs-exit v1)
 | 5 | `getContentPath()` 永远返回 Index | 还是 SIGABRT（页面没加载） | 按 `IsSupportNodeHandleFeature()` 选页 |
 | 6 | `NodeHandleManager` 没注册进 DI | **jscrash**（C++ 层已过） | `CommonModule` 补两个 bind |
 
-**当前产物**：HAP 326,924,657B / 19:41 / asar `5b54c758` / so 全新版
-**桌面包**：`bilibili-HMOS-新so-v34.8.6-DI注入修复-20261210.hap`
+**当前产物**：HAP 326,929,196B / 19:56 / asar `5b54c758` / so 全新版（含卡点 7 修复）
+**桌面包**：`bilibili-HMOS-新so-v34.8.6-同层渲染修复-20261210.hap`（md5 `99e2735f`）
 **回退**：`tools/backups/so-old-20261210/`（184MB）+ 桌面 `基线包-a3365fcb`
 
 **⚠️ 换 so 治不了音频 bug**（字节级实测 `callback_ is nullptr` 两包都有）。别当音频修复承诺。
@@ -299,6 +299,52 @@ d2857d34 (11-28 23:04, 55/55)  fix(fs-exit v1)
 
 **⚠️ 新包解包产物在** `/data/storage/el2/base/haps/entry/files/cpf_probe/libelectron/ohos_hap/`（143 个 ets）。
 **禁止 `find / -xdev`** —— 会漏搜 `/data` 挂载点。
+
+### 二之十二、🔴🔴 第 7 个卡点：换 so 后「打开黑屏」= 壳少注册 `AppWindow.Bind`/`UnBind`（2026-12-10 19:5x）
+
+> **交接文档：[sessions/2026-12-10-black-screen-fix-handoff.md](sessions/2026-12-10-black-screen-fix-handoff.md)**
+
+**症状**：不再崩溃，窗口起来了，但**全黑**。
+
+**先排除「页面没加载」**（日志铁证）：
+`event=csshide` / `event=splash` → `splashReady broadcast` → `Search page ready!`，
+路由 `#/page/home/recommends`、标题「哔哩哔哩」、后续 87 秒 `/assets/*` 持续加载。
+**Vue 应用完整跑起来了**，问题只在「画到屏幕上」。
+
+**新旧包走的根本不是同一条路**：
+
+| 标记 | 旧 so（能显示） | 新 so（黑屏） |
+|---|---|---|
+| `NodeHandleImpl` | 0 | **1**（support node handle） |
+| `XComponentManager::Initialize idStr: browserN:xcomponent` | **5** | **0** |
+| 页面 | `pages/Index`（普通 XComponent） | `pages/NodeHandleWindow`（`ContentSlot`） |
+
+**断点**：`NodeHandleWindow.aboutToAppear()` 里 `addNodeContent()` 存了 NodeContent，
+但全仓 grep `getNodeContent` —— **零调用点**。上游是 `AppWindowAdapter.bind()` 取，再由
+`AppWindow.Bind` / `AppWindow.UnBind` 两个 JS 绑定暴露给 libadapter。**我们这两个函数都不存在。**
+
+```
+NodeHandleWindow 存 NodeContent → libadapter 要通过 AppWindow.Bind 取 →
+函数没注册 → 调用落空 → surface 建了但没内容 → 窗口在/JS 跑完/一帧不画
+```
+
+**⚠️ 最容易误判的点**：日志里**没有任何报错**。因为那个 warn 在「我们没搬过来的方法」里，
+函数都不存在，libadapter 调不到，自然不会打日志。**「日志没报错」≠「没出错」。**
+
+**修复**（2 文件，+50/-3，与上游逐字一致 + 一行 info 日志）：
+`AppWindowAdapter` 注入 `NodeHandleManager` 并补 `bind`/`unbind`；
+`AppWindowAdapterBind` 注册 `AppWindow.Bind` / `AppWindow.UnBind`。
+
+**真机判据**：`grep -a 'bind node handle' logs/This*PC-*-hilog.txt`
+- `bind node handle ok for idbrowser1` → 链路通了
+- `... not find node content for id...` → 函数对了但 id 格式对不上（好修）
+- 一行都没有 → 绑定仍未生效
+
+**⚠️ 还有 22 个上游有/我们缺的绑定函数**（`SetFocusable`/`SetWindowShadow`/`SetWindowIcon`/
+`ShiftWindowMouseEvent`/`ShiftWindowTouchEvent`/`ElectronApp.*` 4 个/`PopupWindow.*` 7 个/
+`SystemFloatingWindow.*` 5 个/`Notification.SetBadgeNumber`/`Print.startPrint`/`SubWindow.ReuseSubWindow`）。
+**不影响能否显示，先别一起补** —— 我们 `AppWindowAdapter` 1401 行 vs 上游 946 行，盲目对齐会覆盖补丁。
+
 
 
 ## 三、待实机验收（按优先级，附判据）

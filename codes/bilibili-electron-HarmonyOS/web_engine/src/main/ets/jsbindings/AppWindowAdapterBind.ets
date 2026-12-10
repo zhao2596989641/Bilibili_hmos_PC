@@ -6,7 +6,7 @@ import JsBindingUtils from '../utils/JsBindingUtils';
 import Inject from '../common/InjectModule';
 import lazy { AppWindowAdapter } from '../adapter/AppWindowAdapter';
 import type { NewWindowParam, PointCoordinate, WindowBound, ILoginInfo } from '../interface/CommonInterface';
-import { window } from '@kit.ArkUI';
+import { NodeContent, window } from '@kit.ArkUI';
 
 function implAppWindowAdapter(): AppWindowAdapter {
   return Inject.getOrCreate(AppWindowAdapter);
@@ -172,6 +172,17 @@ function getWindowId(id: number): number {
   return implAppWindowAdapter().getWindowId(id);
 }
 
+// fix(so-migrate v7, 2026-12-10): 同层渲染必需。新运行时 libadapter 通过
+// `AppWindow.Bind` / `AppWindow.UnBind` 向壳索取 NodeContent；缺了它 surface 建不出来，
+// 表现为「窗口在、页面 JS 全跑完、但一帧都不画」（黑屏）。
+function bind(id: string, callback: (nodeContent: NodeContent | undefined) => void) {
+  implAppWindowAdapter().bind(id, callback);
+}
+
+function unbind(id: string, callback: (nodeContent: NodeContent | undefined) => void) {
+  implAppWindowAdapter().unbind(id, callback);
+}
+
 export class AppWindowAdapterBind {
   static bind() {
     JsBindingUtils.bindFunction("AppWindow.CreateWindow", createWindow);
@@ -211,5 +222,8 @@ export class AppWindowAdapterBind {
     JsBindingUtils.bindFunction("AppWindow.GetOriginWindowIds", getOriginWindowIds);
     JsBindingUtils.bindFunction("AppWindow.ShowHuaweiQuickLogin", showHuaweiQuickLogin);
     JsBindingUtils.bindFunction("AppWindow.GetWindowId", getWindowId);
+    // fix(so-migrate v7, 2026-12-10): 同层渲染 NodeContent 回传（黑屏修复）
+    JsBindingUtils.bindFunction("AppWindow.Bind", bind);
+    JsBindingUtils.bindFunction("AppWindow.UnBind", unbind);
   }
 }

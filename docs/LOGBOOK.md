@@ -204,3 +204,7 @@
 3. **指针列**：写相对路径，别写绝对路径（换机器会失效）。
 4. 一行不超过一句话。写不下 → 开 `sessions/<日期>-<主题>.md`，这里只留指针。
 5. 时间精确到分钟即可（`12-06 14:04`），但**日期必须完整**。
+| 12-10 19:5x | bug 线 | fix | 🔴🔴🔴 **换 so 后「打开黑屏」根因**：壳没注册 `AppWindow.Bind` / `AppWindow.UnBind`。`NodeHandleWindow.aboutToAppear` 存了 NodeContent，但全仓 `getNodeContent` **零调用点** —— 取的那一侧（上游 `AppWindowAdapter.bind`）我们没搬。⇒ libadapter 拿不到 NodeContent ⇒ surface 建了但没内容 ⇒ 窗口在/JS 全跑完/一帧不画。**日志无任何报错**（warn 在没搬的方法里），最易误判 | `sessions/2026-12-10-black-screen-fix-handoff.md` | 无 |
+| 12-10 19:5x | bug 线 | diag | 排除「页面没加载」：`event=csshide`/`splash`→`splashReady broadcast`→`Search page ready!`，路由 `#/page/home/recommends`、标题「哔哩哔哩」、87s 内 `/assets/*` 持续加载。新旧包路径对比：旧 so `XComponentManager::Initialize idStr: browserN:xcomponent` ×5（普通 XComponent），新 so `NodeHandleImpl` ×1 + 该行 ×0（ContentSlot 同层渲染） | 同上 | 无 |
+| 12-10 19:5x | bug 线 | fix | 修复 2 文件 +50/-3：`AppWindowAdapter` 注入 `NodeHandleManager` + 补 `bind`/`unbind`；`AppWindowAdapterBind` 注册 `AppWindow.Bind`/`UnBind`（注意 `UnBind` 驼峰 B）。编译 33s 通过，HAP **326,929,196B**/19:56，asar `5b54c758` 未动，67/67 ✅，0 bak | 同上 | `5b54c758` |
+| 12-10 19:5x | bug 线 | docs | 扫出上游有/我们缺的 **22 个 JS 绑定**（`SetFocusable`/`SetWindowShadow`/`SetWindowIcon`/`ShiftWindow*`/`ElectronApp.*`×4/`PopupWindow.*`×7/`SystemFloatingWindow.*`×5/`Notification.SetBadgeNumber`/`Print.startPrint`/`SubWindow.ReuseSubWindow`）。**均不影响能否显示，先别补** —— 我们 AppWindowAdapter 1401 行 vs 上游 946 行 | 同上 §四 | 无 |

@@ -8,7 +8,7 @@ import bundleManager from '@ohos.bundle.bundleManager';
 import { BusinessError } from '@ohos.base';
 import common from '@ohos.app.ability.common';
 import { contextConstant, StartOptions } from '@kit.AbilityKit';
-import { display, window } from '@kit.ArkUI';
+import { display, NodeContent, window } from '@kit.ArkUI';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { image } from '@kit.ImageKit';
 import Want from '@ohos.app.ability.Want';
@@ -24,6 +24,7 @@ import LogUtil from '../utils/LogUtil';
 import { NewWindowParam, PointCoordinate, WindowType, WindowBound, WindowPreferences, ILoginInfo, ILogin, kAbilityMap } from "../interface/CommonInterface"
 import { DeviceInfoAdapter } from '../adapter/DeviceInfoAdapter';
 import { NativeThemeAdapter } from './NativeThemeAdapter';
+import { NodeHandleManager } from '../common/NodeHandleManager';
 
 const TAG: string = 'AppWindow';
 
@@ -39,6 +40,12 @@ export class AppWindowAdapter extends BaseAdapter {
   private loginWindow: window.Window | null = null;
   private deviceInfoAdapter: DeviceInfoAdapter;
   private themeAdapter: NativeThemeAdapter;
+  // fix(so-migrate v7, 2026-12-10): 同层渲染（NodeHandle）回传通道。
+  // 新运行时 libadapter 通过 JS 函数 `AppWindow.Bind` / `AppWindow.UnBind` 向壳索取
+  // NodeContent（NodeHandleXComponentImpl 需要它来建 surface）。我们没有这两个函数，
+  // 于是 libadapter 拿不到 NodeContent → surface 建不出来 → 窗口有、页面 JS 全跑完、
+  // 但一帧都不显示（黑屏）。日志证据：页面路由、splashReady、标题都正常，唯独无绘制。
+  private nodeHandleManager: NodeHandleManager;
 
   // fix(boot-smooth v1): 启动期主窗几何锁（PC 2in1）。
   // 现象（19:10 冷启动实测）：主窗尺寸要变三次——
@@ -161,13 +168,15 @@ export class AppWindowAdapter extends BaseAdapter {
     @inject(AbilityManager) abilityManager: AbilityManager,
     @inject(ContextAdapter) ctxAdapter: ContextAdapter,
     @inject(DeviceInfoAdapter) deviceInfoAdapter: DeviceInfoAdapter,
-    @inject(NativeThemeAdapter) themeAdapter: NativeThemeAdapter
+    @inject(NativeThemeAdapter) themeAdapter: NativeThemeAdapter,
+    @inject(NodeHandleManager) nodeHandleManager: NodeHandleManager
   ) {
     super();
     this.abilityManager = abilityManager;
     this.ctxAdapter = ctxAdapter;
     this.deviceInfoAdapter = deviceInfoAdapter;
     this.themeAdapter = themeAdapter;
+    this.nodeHandleManager = nodeHandleManager;
 
     try {
       let data = bundleManager.getBundleInfoForSelfSync(this.bundleFlags);
@@ -1397,5 +1406,29 @@ export class AppWindowAdapter extends BaseAdapter {
       return -1;
     }
     return windowId;
+  }
+
+  // fix(so-migrate v7, 2026-12-10): 同层渲染 NodeContent 回传（见 nodeHandleManager 字段注释）。
+  // 与上游 CPF v34.8.6 一致：找不到就 warn + 回调 undefined，不抛异常。
+  bind(id: string, callback: (nodeContent: NodeContent | undefined) => void) {
+    let nodeContent = this.nodeHandleManager.getNodeContent(id);
+    if (!nodeContent) {
+      LogUtil.warn(TAG, 'bind node handle with node content failed, not find node content for id' + id);
+      callback(undefined);
+      return;
+    }
+    LogUtil.info(TAG, 'bind node handle ok for id' + id);
+    callback(nodeContent);
+  }
+
+  @LogMethod
+  unbind(id: string, callback: (nodeContent: NodeContent | undefined) => void) {
+    let nodeContent = this.nodeHandleManager.getNodeContent(id);
+    if (!nodeContent) {
+      LogUtil.warn(TAG, 'unbind node handle with node content failed, not find node content for id' + id);
+      callback(undefined);
+      return;
+    }
+    callback(nodeContent);
   }
 };

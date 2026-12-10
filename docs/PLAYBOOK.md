@@ -144,6 +144,48 @@ for html in ['render/index.html', 'render/player.html']:
 **⇒ 换内核就必须换配套外壳；我们的补丁只保留注释标记即可**
 （上游 v1.21 已自己实现 winbtn 排序 / 移除 renderLimit）。
 
+## 8. 🔴 「黑屏但页面加载完了」= 查 JS 绑定函数是否注册（2026-12-10 实测）
+
+**判断顺序（别跳步）**：
+
+1. **先证明页面加载了**：`grep -a -E 'splashReady|probe event|csshide' logs/hilog*.txt`
+   有 `splashReady broadcast` + 路由 + 标题 + `/assets/*` 持续加载 ⇒ JS 层没问题，别再查 asar。
+2. **再看窗口/surface 是否建了**：`grep -E 'Main window created|Get surface id'`
+   都有 ⇒ 不是「没建 surface」，是 **surface 没被填内容**。
+3. **对比新旧包的 XComponent 路径**：
+
+   | 标记 | 普通 XComponent | 同层渲染（NodeHandle） |
+   |---|---|---|
+   | `XComponentManager::Initialize idStr: browserN:xcomponent` | **有** | **无** |
+   | `NodeHandleImpl Initialize success` | 无 | **有** |
+   | 页面 | `pages/Index` | `pages/NodeHandleWindow`（`ContentSlot`） |
+
+4. **查 NodeContent 的「存」和「取」两端**：
+   ```bash
+   grep -rn 'addNodeContent' --include='*.ets' .   # 存
+   grep -rn 'getNodeContent' --include='*.ets' .   # 取
+   ```
+   **只存不取 = 黑屏。** 取的那一侧在上游是 `AppWindowAdapter.bind()`，
+   再由 `AppWindow.Bind` / `AppWindow.UnBind` 暴露给 libadapter（C++ 侧靠这两个函数拿 NodeContent）。
+
+**⚠️ 最毒的一点：日志里一个字报错都没有。**
+因为「找不到 node content」那个 warn 在**你没搬过来的方法里** —— 函数都不存在，
+C++ 调不到，自然不会打日志。**「日志没报错」≠「没出错」，缺函数是静默的。**
+
+**批量自查命令**（找上游有、我们缺的绑定）：
+```bash
+P=/data/storage/el2/base/haps/entry/files/cpf_probe/libelectron/ohos_hap
+O=codes/bilibili-electron-HarmonyOS
+for f in $(ls "$P/web_engine/src/main/ets/jsbindings/"); do
+  [ -f "$O/web_engine/src/main/ets/jsbindings/$f" ] || continue
+  comm -23 \
+    <(grep -o 'bindFunction("[^"]*"' "$P/web_engine/src/main/ets/jsbindings/$f" | sort -u) \
+    <(grep -o 'bindFunction("[^"]*"' "$O/web_engine/src/main/ets/jsbindings/$f" | sort -u) \
+  | sed "s|^|$f MISSING |"
+done
+```
+2026-12-10 实跑结果：缺 22 个（`AppWindow.Bind`/`UnBind` 是致命的，其余不影响显示）。
+
 ## 3. `find / -xdev` 在本机**找不到用户数据**
 
 `-xdev` = 不跨文件系统。本机实测：
