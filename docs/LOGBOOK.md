@@ -180,6 +180,11 @@
 | 12-10 11:5x | bug 修复 | diag | 🔴 视频页回归定位：`player.85126c77.js` 是 v1.20 改造的旧外壳，与 v1.21 的 `core.js`(10,098,199) 版本错配 → 视频起不来。另更正我两个错判：data_start 应为 8+header_buf_len（非16+json_len）、不要求4对齐、integrity 不符是正常 | `docs/sessions/2026-12-10-videopage-fix-handoff.md` | 无 |
 | 12-10 11:5x | bug 修复 | fix | 修复包 `4907b5dd`：player 外壳/CSS 改回 v1.21 原版+仅补注释标记；67-67 锚点全过；**index.html 23/0 + player.html 29/0 双入口零缺失** | 同上 | `4907b5dd` |
 | 12-10 11:5x | bug 修复 | build | HAP 317,270,307B / 11:57 / 内 asar 一致；桌面换新包 `bilibili-HMOS-v1.21修复包-4907b5dd-待验证-20261210.hap`，删除坏包 7f783cf8 | 桌面 | `4907b5dd` |
+| 12-10 12:3x | 上游跟进 | review | 🔴 核验 `4907b5dd`（权威解析器复跑）：基线/67-67/preload 链/双入口 0 缺失**全部属实**；但**「根因=player 与 core.js 版本错配」不成立**（selfconsistent 里 core.js 与 player 都已是 v1.21，两包全包差异仅 2 个 player 文件）。**B 线换 so 实测 0% 进度**：libs 与 resfile 全是 2026-10-12 旧文件 | `docs/sessions/2026-12-10-videopage-fix-review.md` | 无 |
+| 12-10 12:4x | 上游跟进 | fix | 🔴🔴 **发现并修复真回归**：`4907b5dd` 丢了 `feat(theme-fix)`/`feat(theme-fix2)` 的 **1,538B 真实 CSS 规则**（`bili_fullscreen` 5→0），只剩注释；浅色主题播放页会重新露白。从 selfconsistent 取回（与 a3365fcb 的 md5 同为 `532fde5c`）→ asar **`4e28bbc6`** | `docs/STATUS.md` §二之七 | `4e28bbc6` |
+| 12-10 12:4x | 上游跟进 | tool | **加固 `verify_patches` 断言**：theme-fix/theme-fix2 由「只看注释标记」改为「标记+CSS 规则」双判（已验证坏包能抓出、好包通过）；67/67 真绿 | `tools/verify_patches.py` | 无 |
+| 12-10 12:4x | 上游跟进 | build | 出包踩坑：`patch_asar.py` 的 `.bak` 留在 resfile 会被打进 HAP（**395MB**），移到 `tools/backups/` 后回到 **317,268,845B**；`verify_hap` 查不出，须 `unzip -l \| grep -c bak`=0。已写进 PLAYBOOK §3.4 | `docs/PLAYBOOK.md` §3.4 | `4e28bbc6` |
+| 12-10 12:4x | 上游跟进 | docs | PLAYBOOK 新增 §3.5（断言要断言行为，不能断言"我说我做了"）、§3.6（入口自洽检查要递归三层 + vite 预加载提示数组不能当依赖，否则误报 70 个） | `docs/PLAYBOOK.md` §3.5/§3.6 | 无 |
 ## 维护约定
 
 1. **每轮结束必须追加一行**，哪怕这一天什么也没改成（写 `diag` 或 `docs` 也算）。

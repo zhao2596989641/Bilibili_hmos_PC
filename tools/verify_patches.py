@@ -142,6 +142,42 @@ def build_spec(asar):
         ok = ('IS_OHOS:!0' in t) and ('platform:"ohos"' in t)
         return ok, ('已注入' if ok else '缺 IS_OHOS:!0 或 platform:"ohos"')
 
+    def theme_fix():
+        """feat(theme-fix)：浅色皮肤全屏/影院模式 letterbox 压黑。
+
+        2026-10-17 主人两次反馈「浅色主题全屏后上下留白露白」。
+        2026-12-10 发现：只断言注释标记会被「贴一行注释」骗过，
+        实际 5 条 `html.bili_light ... bili_fullscreen ... {background-color:#000!important}`
+        规则曾整段丢失而 verify 仍报通过。改为标记 + 规则双判。
+
+        注：这 10 个选择器共用**一个**声明块，所以 `#000!important` 只出现 1 次；
+        判据看「bili_light 选择器 + bili_fullscreen 出现次数 + 声明块存在」。
+        """
+        if f_css is None:
+            return False, '资产未定位'
+        t = asar.text(f_css)
+        has_mark = 'feat(theme-fix' in t
+        n_full = t.count('bili_fullscreen')
+        n_light_full = len(re.findall(r'html\.bili_light[^{}]*?bili_fullscreen', t, re.S))
+        has_decl = 'bpx-player-video-wrap video{background-color:#000!important}' in t
+        ok = has_mark and n_full >= 5 and n_light_full >= 5 and has_decl
+        return ok, (f'标记={"有" if has_mark else "无"} bili_fullscreen={n_full}（≥5） '
+                    f'bili_light选择器={n_light_full}（≥5） 压黑声明={"有" if has_decl else "无"}')
+
+    def theme_fix2():
+        """feat(theme-fix2)：非全屏 letterbox 也不许白（只压 video-wrap 与 video 元素）。
+
+        该规则块的选择器是 `html.bili_light .bpx-player-video-wrap video`
+        等 5 条，权重判据同 theme_fix。
+        """
+        if f_css is None:
+            return False, '资产未定位'
+        t = asar.text(f_css)
+        has_mark = 'feat(theme-fix2' in t
+        n_wrap = len(re.findall(r'html\.bili_light[^{}]*?bpx-player-video-wrap video', t, re.S))
+        ok = has_mark and n_wrap >= 3
+        return ok, f'标记={"有" if has_mark else "无"} video-wrap选择器={n_wrap}（期望≥3）'
+
     def a1():
         """A1：下载路径优先 downloads（downloads 必须在 videos 之前被 try）。
 
@@ -341,8 +377,10 @@ def build_spec(asar):
         ('render', 'winbtn 主窗按钮顺序', f_ich, winbtn(f_ich), assets['index_chunk'] or ''),
         ('render', 'winbtn 播放窗按钮顺序', f_pjs, winbtn(f_pjs), assets['player_js'] or ''),
         ('render', 'renderLimit 懒渲染', f_pjs, renderlimit, ''),
-        ('render', 'theme-fix 播放页压黑', f_css, regex(f_css, r'feat\(theme-fix', '标记'), ''),
-        ('render', 'theme-fix2 浅色黑底', f_css, regex(f_css, r'feat\(theme-fix2', '标记'), ''),
+        # 2026-12-10 加固：原断言只看注释标记 ⇒ 2026-12-10 出包时标记在、CSS 规则全丢，
+        # 仍然报 67/67（假绿）。改为「标记 + 真实规则」双判。
+        ('render', 'theme-fix 播放页压黑', f_css, theme_fix, '标记 + 5 条 bili_fullscreen 压黑规则'),
+        ('render', 'theme-fix2 浅色黑底', f_css, theme_fix2, '标记 + video-wrap 压黑规则'),
     ]
 
 

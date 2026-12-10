@@ -348,6 +348,59 @@ mv app.asar.bak-* $PROJ/tools/backups/ 2>/dev/null || true
    所以改完必须自己再跑一次全量 `verify_patches`。
 3. 备份链在 `tools/backups/app.asar.bak-<md5前8>`（2026-12-06 实测 **6.9GB / 181 文件，其中 asar 整包 99 份**），**不要擅自删**——这是唯一回滚手段。
 
+## 3.4 🔴🔴 `patch_asar.py` 的备份会留在 resfile 里，必须手动移走
+
+`patch_asar.py` 把备份写在**同目录**：`resfile/resources/app.asar.bak-<md5>`。
+**这个目录整个会被打进 HAP。**
+
+2026-12-10 实测：没移走的情况下构建，HAP 从 **317MB 涨到 395MB**（+78MB，等于多塞了一份 asar）。
+`verify_hap.py` **查不出来**（它比的是 HAP 内 `resources/app.asar` 与构建源，多出来的 `.bak` 它不管）。
+
+```bash
+# 构建前必须做
+find codes/bilibili-electron-HarmonyOS/web_engine/src/main/resources/resfile -name '*.bak*' -exec mv {} tools/backups/ \;
+# 构建后核对体积（正常约 317MB；>330MB 说明塞了多余 asar）
+ls -la codes/bilibili-electron-HarmonyOS/electron/build/default/outputs/default/electron-default-signed.hap
+unzip -l .../electron-default-signed.hap | grep -c bak   # 必须是 0
+```
+
+## 3.5 🔴 断言要断言「行为」，不能断言「我说我做了」
+
+2026-12-10 实测事故：`verify_patches.py` 里 `theme-fix` / `theme-fix2` 只检查注释标记
+`feat(theme-fix` 是否存在。结果出包时**标记在、1,538 字节的真实 CSS 规则全丢**，
+`verify_patches` 照样报 **67/67 通过（假绿）**。
+
+症状：浅色主题下播放页全屏/留白区重新露白（主人 10-17 反馈过两次的老问题复发）。
+
+**已加固**（`tools/verify_patches.py`）：改为「标记 + 规则」双判
+
+```python
+# 坏
+regex(f_css, r'feat\(theme-fix', '标记')
+# 好：同时要求选择器数量 + 声明块存在
+has_mark and t.count('bili_fullscreen') >= 5 and 'bpx-player-video-wrap video{background-color:#000!important}' in t
+```
+
+**通用原则**：凡"我们插入了一段代码/样式"的补丁，断言必须检查**那段代码/样式本身的特征**，
+而不是只检查旁边那行说明文字。注释是零成本的，谁都能贴。
+
+## 3.6 入口自洽检查要**递归**，不能只查 HTML 直接引用
+
+白屏排查的三层检查，缺一层都可能误判「绿」：
+
+| 层级 | 查什么 | 2026-12-10 教训 |
+|---|---|---|
+| L1 | `index.html` / `player.html` 直接引用的资源是否存在 | 交接只查了 index.html，漏了 player.html |
+| L2 | 入口 JS 的**静态 import** 是否都存在 | 半迁移 bug 就死在这层（`index.2868c994.js` import 了 10 个不存在的 chunk） |
+| L3 | 入口 JS 里 `"./xxx.js"` 形式的**动态 chunk 提示**是否都存在 | 本层目前两个入口都是 0 缺失 |
+
+⚠️ **别把 vite 的预加载提示数组当成依赖**。`import("./Foo.js")` 后面跟的
+`["assets/Foo.js","assets/Foo.css",...]` 是**预加载提示**，里面的 hash 可能本就不存在
+（那是构建期名单，不是运行时必需）。按它判会得到一堆假"缺失"——
+我第一次扫就误报了 70 个。
+
+**正确做法**：只认 `from"./x.js"` / `import"./x.js"` / `import("./x.js")` 三种形态。
+
 ---
 
 # 四、日志与测量（**踩坑最密集的领域**）
