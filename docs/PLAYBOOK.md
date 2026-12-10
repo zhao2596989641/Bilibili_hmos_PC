@@ -405,6 +405,48 @@ has_mark and t.count('bili_fullscreen') >= 5 and 'bpx-player-video-wrap video{ba
 
 # 四、日志与测量（**踩坑最密集的领域**）
 
+## 4.0 🔴🔴 崩溃排查第一原则：**先看 cppcrash / jscrash，再看 hilog**
+
+2026-12-10 惨痛教训：主人导出的日志包里**一直同时包含**
+`cppcrash-*.log`（C++ 崩溃，含完整堆栈）和 `jscrash-*.log`（JS 崩溃，含 JS 栈 + HybridStack），
+而我连续 4 轮只看 `This PC-*-hilog.txt`，靠零散日志猜，浪费了主人大量时间。
+
+```bash
+# 第一步，永远是这个
+ls -t logs/cppcrash-*.log logs/jscrash-*.log 2>/dev/null | head -3
+# 看关键行
+grep -a -E 'Reason:|LastFatalMessage:|^#[0-9]' <最新那个> | head -20
+```
+
+| 文件 | 内容 | 何时用 |
+|---|---|---|
+| `cppcrash-*.log` | C++ 崩溃：`Reason:`（信号）、`LastFatalMessage:`、**完整 native 堆栈（带 so 名 + BuildID）**、内存映射 | 进程直接没了 / SIGSEGV / SIGABRT / SIGTRAP |
+| `jscrash-*.log` | JS 异常：`Error name/message`、**完整 JS 堆栈（带 .ets 行号）**、HybridStack | 页面崩 / 服务找不到 / 未捕获异常 |
+| `This PC-*-hilog.txt` | 运行日志 | **只在上面两个看不出问题时**用来补充上下文 |
+
+**判据速查**：
+- `SIGTRAP(5)` → 通常是 `CHECK()` / 断言（Chromium 侧）
+- `SIGABRT(6)` + `std::__libcpp_verbose_abort` → libc++ 硬断言
+- jscrash + `Error message: No matching bindings found for serviceIdentifier: X` → **Inversify DI 没注册 X**
+
+## 4.0.1 反汇编要对 BuildID
+
+崩溃堆栈里 so 后面括号内是 BuildID，**必须**与 unstripped 参照版一致才能对着看：
+
+```bash
+readelf -n <unstripped.so> | grep 'Build ID'
+# 与堆栈里 libadapter.so(312b4460...) 的括号值比对
+```
+
+本项目的 unstripped 参照版：
+`/data/storage/el2/base/haps/entry/files/cpf_probe/libelectron/lib.unstripped/{libelectron,libadapter}.so`
+
+## 4.0.2 别用 `find / -xdev`
+
+`/storage` 与 `/data` 是**不同挂载点**，`-xdev` 会漏搜 `/data` 下的 DSH 私有目录
+（v34.8.6 的解包产物就一直在 `/data/storage/el2/base/haps/entry/files/cpf_probe/`）。
+我曾因此误判"包不存在、数据是编的"，白写一份错误回执。
+
 ## 4.1 抓日志必须流式
 
 ```bash

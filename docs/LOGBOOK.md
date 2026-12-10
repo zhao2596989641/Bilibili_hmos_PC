@@ -190,6 +190,13 @@
 | 12-10 16:3x | 上游跟进 | fix | 🔴🔴🔴 **视频页白屏真因**（真机日志铁证）：`uncaughtException ReferenceError: sM is not defined at createOrFocusPlayerWindow` —— 我们的 `fix(player-emit-diag)` 把 `["configService"]["playerWindowReady$"]` 误写成 `[sM(620,"jx(6")]`，`sM` 是别处函数局部别名。播放窗创建抛异常⇒白屏。**该 bug 从 a3365fcb 一路带到 4e28bbc6，四版全中招**，与 player/core.js 版本毫无关系。整段删除恢复上游原样 | 同上 | `5b54c758` |
 | 12-10 16:3x | 上游跟进 | tool | 新增断言 `no_undefined_sM`：每处 `sM(` 与最近 `const sM = f` 之间不得跨函数边界。双向验证：修好版 6处/跨域0 ✅；旧坏包 8处/跨域2 ❌ 被抓住 | `tools/verify_patches.py` | 无 |
 | 12-10 16:3x | 上游跟进 | build | 出包 **326,838,563B** / 16:32 / 内 so 全是新版 / 内 asar `5b54c758` 一致 / 0 .bak / 67-67。桌面只留「基线回退包 + 本版测试包」，之前放的修复包已清 | `docs/STATUS.md` §一 | `5b54c758` |
+| 12-10 17:0x | 上游跟进 | fix | **卡点2** ChildProcess 启动协议换代：`libadapter` 是 `RunArkProcess(entryParams, fdsFrom, fdsTo)`，我们还在用单参 `startChildProcess`。三层全换（ProcessAdapter/ProcessAdapterBind/WebChildProcess）+ `CustomChildProcess.onStart(args)` 透传（原版无参把 args 丢了） | `sessions/2026-12-10-so-migration-handoff.md` §卡点2 | 无 |
+| 12-10 17:1x | 上游跟进 | fix | **卡点3** `icu_util.cc(228) Invalid file descriptor` SIGTRAP：反汇编 `InitializeICU`→`PathService::Get(5=DIR_ASSETS)`→`ParseAssetsOHOS`→`GetSwitchValueASCII("assets")`。我们的 `buildArgs()` 把开关当 argv[0]、无默认开关。搬 `CmdArgsHelper`/`CommandLineAdapter`，三个 buildArgs 改用 `buildArgs(uri, relaunchArgs)` | 同上 §卡点3 | 无 |
+| 12-10 18:1x | 上游跟进 | fix | **卡点4** SIGABRT：崩溃转储 `NodeHandleXComponentImpl::OnSurfaceCreated+172` → `XComponentManager::OnWidgetAvailable` → `std::__libcpp_verbose_abort`。新 so 走同层渲染，要 NodeContent。搬 5 文件 + 2 路由 + Index 导出 | 同上 §卡点4 | 无 |
+| 12-10 18:4x | 上游跟进 | fix | **卡点5** 还是同一 SIGABRT：`getContentPath()` 永远返回 `pages/Index`，NodeHandleWindow **从没被加载**（日志无 aboutToAppear）。改为按 `IsSupportNodeHandleFeature()` 动态选页 | 同上 §卡点5 | 无 |
+| 12-10 19:4x | 上游跟进 | fix | **卡点6** 崩溃从 cppcrash 变 **jscrash**（C++ 层已过）：`No matching bindings found for serviceIdentifier: NodeHandleManager`。搬了类没注册 DI。对齐 `CommonModule`（补 `NodeHandleManager` + `PopupWindowManager`） | 同上 §卡点6 | 无 |
+| 12-10 19:5x | 上游跟进 | docs | **写交接** `sessions/2026-12-10-so-migration-handoff.md`：6 个卡点全记录、调试铁律（**崩溃先看 cppcrash/jscrash 不看 hilog**）、新包解包位置、回滚命令、主人已表达的不耐烦点。STATUS 加 §二之十一 | 同上 | 无 |
+
 ## 维护约定
 
 1. **每轮结束必须追加一行**，哪怕这一天什么也没改成（写 `diag` 或 `docs` 也算）。

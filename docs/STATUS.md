@@ -3,8 +3,8 @@
 > **本文件是"现在到底是什么状态"的唯一权威。** 其他任何文件（包括 `share/README.md`、
 > `docs/reference/`、根目录 README）与本文冲突时，**以本文为准**。
 > 修改规则：动过 asar 或构建过 HAP 的人，**动手前 + 收工后各改一次**。
-> 最后更新：**2026-12-10 16:3x**（上游线 · 🔴🔴 **libelectron.so 已换 CPF v34.8.6** + **白屏真因定位并修复**，asar `5b54c758` / 67-67）
-> 上一版：**2026-12-10 12:5x**（修复 theme-fix CSS 回归，asar `4e28bbc6`）
+> 最后更新：**2026-12-10 19:5x**（上游线 · 🔴 **换 so 已修 6 处契约，待真机验第 7 个**，见 §二之十一）
+> 上一版：**2026-12-10 16:3x**（libelectron.so 已换 CPF v34.8.6，asar `5b54c758` / 67-67）
 
 ---
 
@@ -18,7 +18,7 @@
 | preload | **59,220 + 125,085 = 184,305 B** | 构建链四条断言全绿 |
 | **🔴 运行时 so** | **`libelectron.so` = 166,750,776B（CPF v34.8.6 / Chromium 132.0.6834.161）** | 2026-12-10 16:27 **已换**（旧 163,343,192B） |
 | 其余 so | `libadapter.so` 7,669,536 / `libffmpeg.so` 2,181,544 / `libc++_shared.so` 7,519,624（保留旧的） | 同上 |
-| **HAP** | `electron-default-signed.hap` / **326,838,563 B** / 2026-12-10 16:32 / 0 .bak | `ls` + `unzip -l \| grep -c bak`（=0） |
+| **HAP** | `electron-default-signed.hap` / **326,924,657 B** / 2026-12-10 19:41 / 0 .bak | `ls` + `unzip -l \| grep -c bak`（=0） |
 | HAP 内 asar | **= `5b54c758`（一致）** ✅ | `verify_hap.py --expect-md5 5b54c758` · 2026-12-10 16:3x |
 | 版本号 | **`versionName=1.21.0.2101`** / `versionCode=102102101` | `AppScope/app.json5`（**2026-12-07 主人令改**） |
 | 上游基线 | **v1.21.0-2**（前端 1.21.0.2xxxx） | 见 [UPSTREAM.md](UPSTREAM.md) |
@@ -270,6 +270,35 @@ d2857d34 (11-28 23:04, 55/55)  fix(fs-exit v1)
 旧坏包 `sM(8处/跨域2` ❌ 被抓住。
 
 详见 `sessions/2026-12-10-so-migration.md`。
+
+### 二之十一、🔴 换 so 已修 6 处契约差异，待验第 7 个（2026-12-10 19:5x）
+
+> **交接文档：[sessions/2026-12-10-so-migration-handoff.md](sessions/2026-12-10-so-migration-handoff.md)**
+> **接手人：下一对话。本文档是唯一入口。**
+
+**换 so 不是"换个 .so"，是换一整套接口契约。** 每修一个卡点，崩溃就往下一层推进：
+
+| # | 卡点 | 症状 | 修法 |
+|---|---|---|---|
+| 1 | `NativeContext` 44→60 成员 | 编译失败 | 重建接口 + `TrayExitResponse` |
+| 2 | `ChildProcess` 启动协议 | 进程起不来 | `startChildProcess` → `startArkChildProcess`（4 文件） |
+| 3 | 命令行 argv（`argv[0]` 必须是 `"electron"`） | `icu_util.cc(228)` **SIGTRAP** | 搬 `CmdArgsHelper`/`CommandLineAdapter` |
+| 4 | 缺 NodeHandle 页面 | cppcrash **SIGABRT** | 搬 5 文件 + 2 路由 |
+| 5 | `getContentPath()` 永远返回 Index | 还是 SIGABRT（页面没加载） | 按 `IsSupportNodeHandleFeature()` 选页 |
+| 6 | `NodeHandleManager` 没注册进 DI | **jscrash**（C++ 层已过） | `CommonModule` 补两个 bind |
+
+**当前产物**：HAP 326,924,657B / 19:41 / asar `5b54c758` / so 全新版
+**桌面包**：`bilibili-HMOS-新so-v34.8.6-DI注入修复-20261210.hap`
+**回退**：`tools/backups/so-old-20261210/`（184MB）+ 桌面 `基线包-a3365fcb`
+
+**⚠️ 换 so 治不了音频 bug**（字节级实测 `callback_ is nullptr` 两包都有）。别当音频修复承诺。
+
+**⚠️ 调试铁律**：崩溃**先看 `logs/cppcrash-*.log` / `logs/jscrash-*.log`**，不要只看 hilog
+（这上面浪费了主人 4 轮时间）。反汇编用
+`/data/storage/el2/base/haps/entry/files/cpf_probe/libelectron/lib.unstripped/`（先核对 BuildID）。
+
+**⚠️ 新包解包产物在** `/data/storage/el2/base/haps/entry/files/cpf_probe/libelectron/ohos_hap/`（143 个 ets）。
+**禁止 `find / -xdev`** —— 会漏搜 `/data` 挂载点。
 
 
 ## 三、待实机验收（按优先级，附判据）
