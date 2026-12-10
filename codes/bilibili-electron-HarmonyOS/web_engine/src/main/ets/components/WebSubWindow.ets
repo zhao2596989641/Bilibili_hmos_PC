@@ -22,7 +22,7 @@ export struct WebSubWindow {
   };
   private xComponentId: string = this.params.id;
   private LIBRARY_NAME: string = 'adapter';
-  private callback: (id: string) => void = this.params.callback;
+  private callback: (id: string) => void = this.params.callback ?? ((id: string) => {});
   private XCOMPONENT_NAME: string = 'subXcomponent';
   private MODULE_NAME: string = this.xComponentId + ':' + this.XCOMPONENT_NAME;
   private dragDropAdapter: DragDropAdapter = Inject.get(DragDropAdapter);

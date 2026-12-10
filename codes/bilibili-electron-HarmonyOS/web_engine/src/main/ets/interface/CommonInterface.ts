@@ -94,23 +94,38 @@ export interface NativeContext {
   OnNotificationClickCallback: (id: number) => void;
   OnNotificationCloseCallback: (id: number) => void;
   OnNotificationButtonClickCallback: (id: number, buttonIndex) => void;
+  OnAvailableAreaChangeCallback: (availableArea: WindowBound, displayId: number) => void;
   OnDisplayChangeCallback: (even: string, id: number) => void;
+  OnFoldStatusInit: (status: number) => void;
+  OnFoldStatusChangeCallback: (status: number) => void;
   ExecuteCommand: (id: number, param: CommandParameter) => CommandResult;
   GetBrowserCloseResponse: (id: number) => BrowserCloseResponse;
   GetAppCloseResponse: () => BrowserCloseResponse;
+  GetSavedContinueData: () => string;
+  SetPendingContinueData: (data: string) => void;
+  SetPendingContinueFile: (fileInfo: string) => void;
+  GetTrayExitResponse: () => TrayExitResponse;
   RegisterWindowEventFilter: (origin_window_id: number) => void;
   ClearWindowEventFilter: (origin_window_id: number) => void;
   OnCaptionButtonRectChange: (id: string, event: CaptionButtonRect) => void;
   UpdateWindowDeviceModeSwitchCB: (mode: DeviceMode) => void;
+  UpdateDisplayBrightnessCB: (display_brightness: string) => void;
   SetSystemWindowLimits: (windowLimits: WindowLimits) => void;
   OnWindowDisplayIdChange: (xcomponent_id: string, display_id: number) => void;
   OnDeviceModeChange: (id: string, event: ChangeEventType, status: window.WindowStatusType) => void;
-  GetDevCommandLines: () => string[];
+  OnAvoidAreaChangeCallback: (statusBarHeight: number) => void;
+  OnBackToLastPage: (id: string) => void;
+  GetLastActiveWidgetId: () => number;
+  OnAbilityStartedCB: (id: string) => void;
+  OnSharedDataReceived: (sharedDataJson: string) => void;
+  IsSupportNodeHandleFeature: () => boolean;
   ShouldDisableJit: () => boolean;
+  GetDevCommandLines: () => string[];
+
 }
 
 export interface IParams {
-  callback: (id: string) => void,
+  callback?: (id: string) => void,
   id: string,
   size: number[], // [width, height]
   initColorRgb: string,
@@ -359,3 +374,8 @@ export const kAbilityMap = new Map<AbilityType, string>([
   [AbilityType.kTaskManagerAbility, 'TaskManagerAbility']
 ])
 
+export enum TrayExitResponse {
+  kUndetermined,
+  kPrevented,
+  kAllowed
+}
